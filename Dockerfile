@@ -5,7 +5,7 @@
 # Only `bgtutor serve` runs in the container. Episodes are prepared offline by
 # a coding agent following PREPARE.md and copied into the mounted data
 # directory.
-FROM docker.io/library/golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -19,7 +19,7 @@ FROM build AS test
 RUN apk add --no-cache gcc musl-dev
 RUN GOMAXPROCS=2 CGO_ENABLED=1 go test -p 2 -race ./...
 
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c3b2334a9eb05452266bd4697864a8c8ef0ef71e5e6480d7f92868329 AS runtime
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime
 COPY --from=build /out/bgtutor /usr/local/bin/bgtutor
 # /data holds episodes/, citizenship-test/ and personal vocabulary/progress
 # (see FORMAT.md and CITIZENSHIP.md). Mount a volume so learning data persists.
