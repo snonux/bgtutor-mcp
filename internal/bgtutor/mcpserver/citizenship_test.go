@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/snonux/bgtutor-mcp/internal/bgtutor"
 )
 
 func citizenshipData(t *testing.T) string {

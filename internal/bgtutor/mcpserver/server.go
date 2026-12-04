@@ -9,8 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/snonux/bgtutor-mcp/internal"
-	"github.com/snonux/bgtutor-mcp/internal/bgtutor"
+	"git.buetow.org/bgtutor-mcp/internal"
+	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 )
 
 // Instructions is sent to the voice AI on initialize. It encodes the live

@@ -14,7 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/snonux/bgtutor-mcp/internal"
+	"git.buetow.org/bgtutor-mcp/internal"
 )
 
 func main() {

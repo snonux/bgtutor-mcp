@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/snonux/bgtutor-mcp/internal/bgtutor"
+	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 )
 
 func newValidateCmd() *cobra.Command {

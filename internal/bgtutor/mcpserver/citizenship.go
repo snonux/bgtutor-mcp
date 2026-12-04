@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"git.buetow.org/bgtutor-mcp/internal"
+	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/snonux/bgtutor-mcp/internal"
-	"github.com/snonux/bgtutor-mcp/internal/bgtutor"
 )
 
 // CitizenshipInstructions directs the voice tutor through the complete citizenship curriculum.

@@ -1,7 +1,7 @@
 # bgtutor-mcp
 
 Standalone Go MCP server for Bulgarian podcast lessons. The binary is named
-`bgtutor`; the Go module is `github.com/snonux/bgtutor-mcp`.
+`bgtutor`; the Go module is `git.buetow.org/bgtutor-mcp`.
 
 ## Development
 

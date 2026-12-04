@@ -1,4 +1,4 @@
-module github.com/snonux/bgtutor-mcp
+module git.buetow.org/bgtutor-mcp
 
 go 1.25.0
 

@@ -22,7 +22,7 @@ go build -o bgtutor ./cmd/bgtutor
 go test -race ./...
 ```
 
-The Go module is `github.com/snonux/bgtutor-mcp`. Run these commands from
+The Go module is `git.buetow.org/bgtutor-mcp`. Run these commands from
 the repository root. Go Task provides `task`, `task test`, and `task validate`
 shortcuts; use `go-task` instead of `task` where that name runs Taskwarrior.
 
