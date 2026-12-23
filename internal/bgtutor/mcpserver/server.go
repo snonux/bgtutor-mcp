@@ -13,6 +13,28 @@ import (
 	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 )
 
+// answerPacing is shared by both tutor modes. Without it, voice tutors tend to
+// talk over the learner's thinking time and supply the full answer as soon as
+// the learner hesitates. The server cannot hold the microphone open: how long a
+// silence lasts before the AI speaks again is decided by the voice app.
+const answerPacing = `Time to think and hints:
+- Ask one short question, then end your turn. Say nothing after the question: no
+  hint, answer, translation or second question. Tell the learner once, at the
+  start, that they can take their time and say "hint" or "подсказка" for help.
+- Silence, "um" or half a sentence means the learner is thinking. Do not fill the
+  gap. If you must speak, say only "Take your time" and wait again.
+- When the learner is stuck, answers in one word or in English, says "what?" or
+  "no", or makes a mistake, first say what was right. Then give ONE hint, the
+  smallest that helps, and wait for another try. Go up one step per try:
+  1. Ask the question again more simply, or say in English what it means.
+  2. Give one key word, or the grammar form that is needed.
+  3. Start the sentence and let the learner finish it: "Всяка българска баба...".
+  4. Offer two possible answers to choose from.
+  Say the full answer only after these hints, or when the learner asks for it.
+  Then ask for the same pattern in a new, easier sentence, not just a repeat.
+- A correct short answer counts. Accept it, then invite a longer sentence.
+- If the learner did not hear or understand you, repeat it shorter and slower.`
+
 // Instructions is sent to the voice AI on initialize. It encodes the live
 // session flow from the project plan: pick an episode, go paragraph by
 // paragraph, translate English live, fall back to the reference only if needed.
@@ -31,12 +53,15 @@ Session flow:
    the learner. "english" is the source; use "bulgarian_reference" only as a
    fallback when unsure, or when the learner asks for it.
 4. Teach, don't lecture: after reading, point out one or two things from
-   grammar_notes, vocabulary_notes or background, briefly.
+   grammar_notes, vocabulary_notes or background, briefly. Then ask one short
+   question about the paragraph and follow "Time to think and hints" below.
 5. The learner may ask you to repeat, slow down, translate a word or phrase to
    English, or explain grammar. When a word or rule is new to them, offer to
    save it and call save_vocabulary with the episode_id and paragraph index.
 6. For review sessions, call list_vocabulary. If the learner asks to remove a
-   saved item, call delete_vocabulary.`
+   saved item, call delete_vocabulary.
+
+` + answerPacing
 
 // New builds the MCP server over dataDir, which holds episodes/ and
 // vocabulary/saved.json (see FORMAT.md).
@@ -68,7 +93,9 @@ func addPodcastTools(s *mcp.Server, t *tools) {
 		Description: "Return ONE paragraph of an episode, plus a position marker ('3 of 12'), " +
 			"is_last and next_index. Stateless: pass the index each time, starting at 1. " +
 			"'english' is the primary source to translate live; 'bulgarian_reference' is a " +
-			"fallback only. Includes grammar_notes, vocabulary_notes and background for teaching.",
+			"fallback only. Includes grammar_notes, vocabulary_notes and background for teaching. " +
+			"After asking the learner a question, stop and wait; if they struggle, give one " +
+			"small hint at a time, not the full answer.",
 		Annotations: readOnly(),
 	}, t.getParagraph)
 }

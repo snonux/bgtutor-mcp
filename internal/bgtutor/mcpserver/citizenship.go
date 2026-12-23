@@ -72,7 +72,12 @@ or ends the mock. Then call grade_citizenship_exam once; it saves the score and
 weak topics for later sessions. Explain errors and return to the relevant study
 sections. The 12/20 pass mark describes these practice papers, not a guarantee
 of citizenship. Aim for consistent 17+ across fresh papers, not memorised keys.
-All tools use explicit material/test ids and indexes; no active session is stored.`
+All tools use explicit material/test ids and indexes; no active session is stored.
+
+During a mock, leave time to think but give no hints: the hint steps below are
+for guided study, question practice, listening and interview rehearsal only.
+
+` + answerPacing
 
 type citizenshipTools struct {
 	lib     *bgtutor.CitizenshipLibrary

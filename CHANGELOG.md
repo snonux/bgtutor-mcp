@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Both tutor modes now tell the AI to stop after each question so the learner can
+  think, and to give one small hint at a time before the full answer. Mock exams
+  stay free of hints.
 - MCP Go SDK upgraded from v1.4.1 to v1.9.1. The SDK no longer rejects
   cross-origin browser requests itself, so the server now does.
 

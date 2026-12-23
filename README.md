@@ -100,7 +100,10 @@ three original practice tests and three official samples. See
 Errors (unknown episode, index out of range, episode not prepared) come back
 as tool errors with a message the AI can read out, e.g. "Valid indexes are 1
 to 9". The session instructions for the voice AI are sent on initialize; see
-`Instructions` in `internal/bgtutor/mcpserver/server.go`.
+`Instructions` in `internal/bgtutor/mcpserver/server.go`. They also tell the AI
+to stop after each question and to give small hints before the full answer
+(`answerPacing`, shared with citizenship mode). How long a silence lasts before
+the AI speaks again is set by the voice app, not by this server.
 
 The vocabulary notebook is `<data-dir>/vocabulary/saved.json`. Citizenship
 progress is `<data-dir>/citizenship-progress/saved.json`; both are personal

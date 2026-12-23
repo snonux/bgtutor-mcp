@@ -130,6 +130,27 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 	}
 }
 
+// Both modes must tell the tutor to wait after a question and to hint before
+// answering, while mock exams stay free of hints.
+func TestInstructionsLeaveThinkingTimeAndHint(t *testing.T) {
+	podcast, err := connect(t, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	citizenship := citizenshipConnect(t, citizenshipData(t))
+	for mode, cs := range map[string]*mcp.ClientSession{"podcast": podcast, "citizenship": citizenship} {
+		got := cs.InitializeResult().Instructions
+		for _, want := range []string{"then end your turn", "give ONE hint", "Say the full answer only after these hints"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s instructions lack %q", mode, want)
+			}
+		}
+	}
+	if !strings.Contains(citizenship.InitializeResult().Instructions, "give no hints") {
+		t.Error("citizenship instructions must rule out hints during a mock")
+	}
+}
+
 func TestTokenRequired(t *testing.T) {
 	if _, err := connect(t, "secret", ""); err == nil {
 		t.Error("connect without token should fail")
