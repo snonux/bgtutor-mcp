@@ -1,16 +1,54 @@
 # bgtutor-mcp: Bulgarian Tutor
 
+![bgtutor. Real podcasts. Real Bulgarian. Two robots with no chill. A learner says "Здравей!", the LLM robot shouts "ЗДРАВЕЙ!!!" and the MCP robot says "Greeting received."](docs/images/banner.svg)
+
+[![Go 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![MCP server](https://img.shields.io/badge/MCP-Streamable_HTTP-ff9b54)](#2-run-the-mcp-server)
+[![License: MIT](https://img.shields.io/badge/License-MIT-4c9f58)](LICENSE)
+
 A standalone MCP server that turns English podcasts into voice-guided
 Bulgarian listening lessons: a voice AI (Claude or ChatGPT voice mode) pulls
 prepared podcast content from this MCP server paragraph by paragraph,
 translates it into Bulgarian live, reads it aloud, and teaches grammar and
 vocabulary along the way.
 
-```
-English transcript ──► coding agent + PREPARE.md (offline) ──► data/episodes/<id>/
-                                                               │
-                     voice AI ◄── MCP over HTTPS ◄── bgtutor serve ┘
-```
+[Meet the robots](#meet-the-robots) ·
+[Build](#build) ·
+[Prepare an episode](#1-prepare-an-episode) ·
+[Run the server](#2-run-the-mcp-server) ·
+[Citizenship mode](#citizenship-mode) ·
+[Podcast tools](#podcast-tools) ·
+[Container](#container-image)
+
+## Meet the robots
+
+![Who does what: a coding agent turns a transcript into the library in data/episodes. Emcee, the MCP server, hands out paragraphs and files your words. Elly, the voice AI, reads, translates, explains, asks and hints. You listen, think and answer.](docs/images/how-it-works.svg)
+
+- **Elly** is the LLM. She talks, translates and teaches, and would gladly
+  invent an entire podcast if nobody stopped her.
+- **Emcee** is this MCP server. He is a filing cabinet on wheels. He hands Elly
+  the real paragraphs, remembers your words and has never been excited.
+- **You** are the human. You do the learning, which neither robot can do for you.
+
+![Comic 1, Elly has an idea. Learner: "Teach me Bulgarian from a podcast!" Elly: "Easy! I'll just make one up." Emcee rolls in with a page: "Or use the real one. Paragraph 1 of 9." Elly: "...or that." Elly reads: "Всяка българска баба прави баница." Learner: "I got баба and баница!" Elly: "Then you are 80% fluent!" Emcee: "Paragraph 2 of 9."](docs/images/comic-1-real-podcast.svg)
+
+*Всяка българска баба прави баница: every Bulgarian grandmother makes banitsa.*
+
+### Elly learns to wait
+
+The server tells the voice AI to ask one short question, leave time to think, and
+give one small hint at a time before the full answer. It is harder than it looks.
+
+![Comic 2, The longest silence in the world. Elly: "How do you say grandmother?" Learner: "Ummm..." Some time later Elly holds her mouth shut while Emcee holds a sign: "Let the human think". Elly: "Tiny hint. It starts with ба..." Learner: "...and ends with ба?" Elly: "БРАВО!!!" Emcee: "She was 3 seconds from exploding."](docs/images/comic-2-time-to-think.svg)
+
+### Emcee never forgets
+
+Saved words come back in spaced-repetition drills: missed words the same day,
+recalled words after 1, 3, 7, 14, 30 and then 60 days.
+
+![Comic 3, The word that came back. Learner: "What's печиво?" Elly: "Pastry! Shall I save it?" Next lesson, Elly: "And pastry is...?" Learner: "I forgot." Emcee: "I did not." Learner: "Торта?" Emcee: "Missed. It comes back today." Much later the learner, eating banitsa, shouts "ПЕЧИВО!" Emcee: "Recalled. See you in 60 days."](docs/images/comic-3-the-word-returns.svg)
+
+*Торта is cake. Close, but Emcee does not do close.*
 
 Citizenship preparation is also available: [the teaching plan and MCP workflow](CITIZENSHIP.md)
 cover live grammar classes, drills, interview rehearsal and mock exams.
@@ -79,6 +117,8 @@ persisted; the server keeps no active lesson or exam session.
 ./bgtutor validate --mode citizenship --data-dir ../bgtutor-assets
 ./bgtutor serve --mode citizenship --data-dir ../bgtutor-assets
 ```
+
+![Comic 4, The mock exam. Emcee: "20 questions. 60 minutes." Learner: "No pressure." Elly: "Psst..." Emcee: "No hints in a mock, Elly." Learner: "My answer is B!" Emcee: "Cyrillic Б? Or В, which looks like B?" Learner: "Any points for confusion?" Elly: "I'd give you one!" Emcee: "No."](docs/images/comic-4-mock-exam.svg)
 
 The connected AI follows live-class instructions: ask, listen, explain, practise
 and review, one question at a time. The server exposes the full coverage plan,
