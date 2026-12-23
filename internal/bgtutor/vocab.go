@@ -27,6 +27,8 @@ type VocabItem struct {
 	SavedAt        string `json:"saved_at"`
 	LastSavedAt    string `json:"last_saved_at,omitempty"`
 	TimesSaved     int    `json:"times_saved"`
+
+	Review *VocabReview `json:"review,omitempty"`
 }
 
 type vocabFile struct {
@@ -240,6 +242,10 @@ func findItem(items []VocabItem, term, kind string) int {
 func mergeItem(it *VocabItem, req SaveRequest, source, stamp string) {
 	it.TimesSaved++
 	it.LastSavedAt = stamp
+	// Saving a term again means it was forgotten, so practise it from the start.
+	if it.Review != nil {
+		it.Review.Step, it.Review.DueAt = 0, stamp
+	}
 	if it.Translation == "" {
 		it.Translation = req.Translation
 	}

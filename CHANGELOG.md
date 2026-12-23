@@ -5,6 +5,11 @@
 - Both tutor modes now tell the AI to stop after each question so the learner can
   think, and to give one small hint at a time before the full answer. Mock exams
   stay free of hints.
+- Both modes tell the AI to keep turns short for voice and to offer to save new
+  words itself before moving on.
+- Vocabulary drills with spaced repetition: `get_vocabulary_drill` returns the
+  words that are due, and `record_vocabulary_review` schedules the next time.
+  Missed words come back in the same session. Existing notebooks keep working.
 - MCP Go SDK upgraded from v1.4.1 to v1.9.1. The SDK no longer rejects
   cross-origin browser requests itself, so the server now does.
 

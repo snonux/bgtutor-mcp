@@ -121,7 +121,15 @@ Written by the server. It is your personal notebook, so it is git-ignored.
 
 `kind` is one of `word`, `phrase`, `rule`. Saving the same `term` + `kind`
 again does not create a duplicate: it bumps `times_saved` and appends the new
-note, which is a useful "this keeps tripping me up" signal for review.
+note, which is a useful "this keeps tripping me up" signal for review. It also
+makes the term due for practice again.
+
+A drilled item also has a `review` object: `step`, `due_at`, `last_result`,
+`last_reviewed_at`, `reviews` and `misses`. An item without one is due since it
+was saved, so notebooks from older versions keep working. `recalled` moves an
+item one step up (due after 1, 3, 7, 14, 30, then 60 days), `hinted` puts it back
+to the 1-day step, and `missed` makes it due again at once. Items fall due four
+hours early, and recalling an item before it is due does not postpone it.
 
 ## Validation
 

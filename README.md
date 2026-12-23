@@ -96,13 +96,15 @@ three original practice tests and three official samples. See
 | `save_vocabulary` | `term`, optional `kind` (word, phrase, rule), `translation`, `note`, `episode_id`, `paragraph_index` | The saved item; saving the same term again bumps `times_saved` |
 | `delete_vocabulary` | `term`, optional `kind` | The removed items and how many; matches the term case-insensitively, under every kind unless `kind` is given |
 | `list_vocabulary` | optional `query`, `kind`, `episode_id`, `limit` | Saved items, newest first |
+| `get_vocabulary_drill` | optional `limit`, `include_not_due` | Saved items due for practice, longest overdue first, with `due_count` and `next_due_at` |
+| `record_vocabulary_review` | `term`, `result` (recalled, hinted, missed), optional `kind` | The item with its next due time |
 
 Errors (unknown episode, index out of range, episode not prepared) come back
 as tool errors with a message the AI can read out, e.g. "Valid indexes are 1
 to 9". The session instructions for the voice AI are sent on initialize; see
-`Instructions` in `internal/bgtutor/mcpserver/server.go`. They also tell the AI
-to stop after each question and to give small hints before the full answer
-(`answerPacing`, shared with citizenship mode). How long a silence lasts before
+`Instructions` in `internal/bgtutor/mcpserver/server.go`. They end with
+rules shared with citizenship mode (`coaching.go`): short turns, time to think,
+small hints before the full answer, offering to save new words, and drills. How long a silence lasts before
 the AI speaks again is set by the voice app, not by this server.
 
 The vocabulary notebook is `<data-dir>/vocabulary/saved.json`. Citizenship

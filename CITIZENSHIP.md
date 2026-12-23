@@ -15,7 +15,7 @@ go build -o bgtutor ./cmd/bgtutor
 
 Connect the voice AI to `/mcp`, then ask it to start citizenship preparation.
 The mode is chosen when starting the server; podcast remains the default.
-Citizenship mode exposes eight study/exam tools and the three vocabulary
+Citizenship mode exposes eight study/exam tools and the five vocabulary
 tools. Authentication and Streamable HTTP work as in podcast mode.
 
 ## The teaching plan
@@ -88,8 +88,8 @@ prepared multiple-choice tests. Generated exercises are clearly tutor practice.
 | `get_citizenship_exam` | `test_id` | Complete 20-question paper without keys; 60-minute timer guidance and a 12/20 practice pass mark |
 | `grade_citizenship_exam` | `test_id`, `answers` | Grades a complete sheet, returns ordered feedback and saves the latest score and weak topics |
 
-The standard `save_vocabulary`, `list_vocabulary` and `delete_vocabulary` tools
-are also available. Use optional episode fields only for podcast sources; for
+The standard `save_vocabulary`, `list_vocabulary`, `delete_vocabulary`,
+`get_vocabulary_drill` and `record_vocabulary_review` tools are also available. Use optional episode fields only for podcast sources; for
 citizenship terms put the relevant chapter/rule in `note`.
 
 IDs are relative paths **without file extensions**, for example
