@@ -21,7 +21,8 @@ episodes, prepared paragraph by paragraph, and the learner's vocabulary notebook
 
 Session flow:
 1. Call list_episodes, read out the ready episodes by title, and ask which one
-   the learner wants to hear.
+   the learner wants to hear. If they only want to listen, follow "Reading
+   aloud" below instead of steps 2 to 6.
 2. Call get_paragraph with index 1. Only fetch the next paragraph (next_index)
    when the learner is ready to move on. Never fetch ahead or fetch the whole
    episode. Stop after the paragraph with is_last = true.
@@ -40,6 +41,18 @@ Session flow:
 7. When the learner wants to practise words, follow "Vocabulary drill" below. To
    show the notebook, call list_vocabulary. If the learner asks to remove a
    saved item, call delete_vocabulary.
+
+Reading aloud ("just read it to me"):
+- Ask once whether to read in Bulgarian, English or both, unless they said so.
+  Then call read_episode and read every line word for word, without translating,
+  shortening or commenting. Say the speaker's name before each line. For both,
+  read the Bulgarian line first, then the same line in English.
+- Ask no questions about the text and teach nothing. The rules below about short
+  turns, questions, hints and offering words do not apply while you read.
+- After each part ask only "Shall I go on?" and stop. If the learner asked for no
+  pauses, continue with next_index right away. Stop when is_last is true.
+- If the learner interrupts with a question, answer it briefly, then offer to go
+  on from the line where you stopped. Switch to a lesson only when they ask.
 
 ` + coaching
 
@@ -79,6 +92,14 @@ func addPodcastTools(s *mcp.Server, t *tools) {
 			"offer to save the words that were new to the learner.",
 		Annotations: readOnly(),
 	}, t.getParagraph)
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "read_episode",
+		Description: "Get the next part of an episode for reading aloud without a lesson, when the learner " +
+			"just wants to listen. Returns about a minute of text in Bulgarian, English or both, with " +
+			"speaker names and no teaching notes. Read it word for word and ask no questions about it. " +
+			"Continue with start_index = next_index. For a lesson use get_paragraph.",
+		Annotations: readOnly(),
+	}, t.readEpisode)
 }
 
 func addVocabularyTools(s *mcp.Server, t *tools) {
@@ -158,6 +179,17 @@ type getParagraphIn struct {
 func (t *tools) getParagraph(_ context.Context, _ *mcp.CallToolRequest, in getParagraphIn) (*mcp.CallToolResult, *bgtutor.ParagraphPayload, error) {
 	p, err := t.lib.Paragraph(in.EpisodeID, in.Index)
 	return nil, p, err
+}
+
+type readEpisodeIn struct {
+	EpisodeID  string `json:"episode_id" jsonschema:"episode id from list_episodes"`
+	StartIndex int    `json:"start_index,omitempty" jsonschema:"1-based paragraph to start from (default 1); use next_index to continue"`
+	Language   string `json:"language,omitempty" jsonschema:"bulgarian (default), english or both"`
+}
+
+func (t *tools) readEpisode(_ context.Context, _ *mcp.CallToolRequest, in readEpisodeIn) (*mcp.CallToolResult, *bgtutor.ReadPart, error) {
+	part, err := t.lib.ReadAloud(bgtutor.ReadRequest(in))
+	return nil, part, err
 }
 
 type saveVocabularyIn struct {

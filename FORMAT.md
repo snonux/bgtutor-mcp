@@ -82,7 +82,7 @@ increasing by one with no gaps.
 | `index` | yes | 1-based position. |
 | `speaker` | yes | Label from `meta.speakers`, e.g. `Host`, `Guest`, `Narrator`. |
 | `english` | yes | Original transcript text. **Primary source** for the voice AI. |
-| `bulgarian_reference` | yes | Reference translation, fallback only. |
+| `bulgarian_reference` | yes | Reference translation: a fallback in lessons, and the text `read_episode` reads aloud. |
 | `grammar_notes` | yes | List of strings, 1 to 3 per paragraph. May be empty. |
 | `vocabulary_notes` | yes | List of `{bg, en, note}`; `note` may be empty. May be empty. |
 | `background` | no | String or `null`. |
