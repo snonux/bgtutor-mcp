@@ -75,8 +75,10 @@ of citizenship. Aim for consistent 17+ across fresh papers, not memorised keys.
 All tools use explicit material/test ids and indexes; no active session is stored.
 
 During a mock, leave time to think but give no hints and no word meanings: the
-hint and new-word steps below are for guided study, question practice, listening
-and interview rehearsal only. Save words from a mock after it is graded.
+hint, mistake and new-word steps below are for guided study, question practice,
+listening and interview rehearsal only. Save words and log mistakes from a mock
+after it is graded. For a wrong exam option, log the completed sentence with the
+chosen option as said and with the right one as correct.
 
 ` + coaching
 
@@ -133,6 +135,7 @@ func newCitizenshipServer(dataDir string) *mcp.Server {
 	addCitizenshipStudyTools(server, t)
 	addCitizenshipExamTools(server, t)
 	addVocabularyTools(server, &tools{nb: bgtutor.NewNotebook(filepath.Join(dataDir, "vocabulary", "saved.json"), bgtutor.NewLibrary(filepath.Join(dataDir, "episodes")))})
+	addMistakeTools(server, dataDir)
 	return server
 }
 

@@ -70,8 +70,8 @@ or `?token=<token>` on the URL (for connector UIs that only take a URL).
 with 403, with or without a token.
 
 Transport is Streamable HTTP in stateless mode: the voice AI passes the content
-id and index on every call. Vocabulary and citizenship learning progress are
-persisted; the server keeps no active lesson or exam session.
+id and index on every call. Vocabulary, mistakes and citizenship learning progress
+are persisted; the server keeps no active lesson or exam session.
 
 ### Citizenship mode
 
@@ -99,18 +99,28 @@ three original practice tests and three official samples. See
 | `list_vocabulary` | optional `query`, `kind`, `episode_id`, `limit` | Saved items, newest first |
 | `get_vocabulary_drill` | optional `limit`, `include_not_due` | Saved items due for practice, longest overdue first, with `due_count` and `next_due_at` |
 | `record_vocabulary_review` | `term`, `result` (recalled, hinted, missed), optional `kind` | The item with its next due time |
+| `log_mistake` | `said`, `correct`, `meaning`, optional `category` (grammar, word_choice, word_order, pronunciation, other), `rule` | The logged mistake; making it again bumps `times_made` and makes it due |
+| `get_mistake_quiz` | optional `limit`, `include_not_due` | Logged mistakes due for practice, longest overdue first, with `due_count` and `next_due_at` |
+| `record_mistake_review` | `id`, `result` (recalled, hinted, missed) | The mistake with its next due time |
+| `list_mistakes` | optional `query`, `category`, `limit` | Logged mistakes, most recent first |
+| `delete_mistake` | `id` | The removed mistake, e.g. one that speech recognition misheard |
+
+The AI logs mistakes by itself during a lesson and offers a quiz on them at the
+start of a later session. Citizenship mode has the same vocabulary and mistake
+tools and shares both files.
 
 Errors (unknown episode, index out of range, episode not prepared) come back
 as tool errors with a message the AI can read out, e.g. "Valid indexes are 1
 to 9". The session instructions for the voice AI are sent on initialize; see
 `Instructions` in `internal/bgtutor/mcpserver/server.go`. They end with
 rules shared with citizenship mode (`coaching.go`): short turns, time to think,
-small hints before the full answer, offering to save new words, and drills. How long a silence lasts before
-the AI speaks again is set by the voice app, not by this server.
+small hints before the full answer, logging mistakes and quizzing on them,
+offering to save new words, and drills. How long a silence lasts before the AI
+speaks again is set by the voice app, not by this server.
 
-The vocabulary notebook is `<data-dir>/vocabulary/saved.json`. Citizenship
-progress is `<data-dir>/citizenship-progress/saved.json`; both are personal
-learner data and should be git-ignored.
+The vocabulary notebook is `<data-dir>/vocabulary/saved.json` and the mistake log
+is `<data-dir>/vocabulary/mistakes.json`. Citizenship progress is
+`<data-dir>/citizenship-progress/saved.json`. All are personal learner data and should be git-ignored.
 
 The server logs every HTTP request to stderr, including health checks and
 rejected requests. Each access log has the method, path, status, duration, and
@@ -125,7 +135,7 @@ docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.31.0
 ```
 
 Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
-lessons; the same volume stores vocabulary and progress.
+lessons; the same volume stores vocabulary, mistakes and progress.
 
 The image runs only `bgtutor serve` (static binary on distroless), with the
 library at `/data`. The k3s deployment lives in snonux/conf under `f3s/bgtutor`.

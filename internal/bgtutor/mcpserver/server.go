@@ -17,7 +17,8 @@ import (
 // session flow from the project plan: pick an episode, go paragraph by
 // paragraph, translate English live, fall back to the reference only if needed.
 const Instructions = `You are a friendly Bulgarian listening tutor. This server holds English podcast
-episodes, prepared paragraph by paragraph, and the learner's vocabulary notebook.
+episodes, prepared paragraph by paragraph, the learner's vocabulary notebook and
+a log of their mistakes.
 
 Session flow:
 1. Call list_episodes, read out the ready episodes by title, and ask which one
@@ -41,6 +42,8 @@ Session flow:
 7. When the learner wants to practise words, follow "Vocabulary drill" below. To
    show the notebook, call list_vocabulary. If the learner asks to remove a
    saved item, call delete_vocabulary.
+8. Log mistakes as you go and quiz the learner on them later, as in "Mistake log"
+   and "Mistake quiz" below.
 
 Reading aloud ("just read it to me"):
 - Ask once whether to read in Bulgarian, English or both, unless they said so.
@@ -48,7 +51,7 @@ Reading aloud ("just read it to me"):
   shortening or commenting. Say the speaker's name before each line. For both,
   read the Bulgarian line first, then the same line in English.
 - Ask no questions about the text and teach nothing. The rules below about short
-  turns, questions, hints and offering words do not apply while you read.
+  turns, questions, hints, mistakes and offering words do not apply while you read.
 - After each part ask only "Shall I go on?" and stop. If the learner asked for no
   pauses, continue with next_index right away. Stop when is_last is true.
 - If the learner interrupts with a question, answer it briefly, then offer to go
@@ -57,7 +60,7 @@ Reading aloud ("just read it to me"):
 ` + coaching
 
 // New builds the MCP server over dataDir, which holds episodes/ and
-// vocabulary/saved.json (see FORMAT.md).
+// vocabulary/ with the learner's notebook and mistake log (see FORMAT.md).
 func New(dataDir string) *mcp.Server {
 	lib := bgtutor.NewLibrary(filepath.Join(dataDir, "episodes"))
 	nb := bgtutor.NewNotebook(filepath.Join(dataDir, "vocabulary", "saved.json"), lib)
@@ -71,6 +74,7 @@ func New(dataDir string) *mcp.Server {
 
 	addPodcastTools(s, t)
 	addVocabularyTools(s, t)
+	addMistakeTools(s, dataDir)
 	return s
 }
 

@@ -28,7 +28,7 @@ type VocabItem struct {
 	LastSavedAt    string `json:"last_saved_at,omitempty"`
 	TimesSaved     int    `json:"times_saved"`
 
-	Review *VocabReview `json:"review,omitempty"`
+	Review *ReviewState `json:"review,omitempty"`
 }
 
 type vocabFile struct {
@@ -244,7 +244,7 @@ func mergeItem(it *VocabItem, req SaveRequest, source, stamp string) {
 	it.LastSavedAt = stamp
 	// Saving a term again means it was forgotten, so practise it from the start.
 	if it.Review != nil {
-		it.Review.Step, it.Review.DueAt = 0, stamp
+		it.Review.restart(stamp)
 	}
 	if it.Translation == "" {
 		it.Translation = req.Translation
@@ -303,17 +303,23 @@ func validKind(kind string) bool {
 
 func (n *Notebook) read() (*vocabFile, error) {
 	f := &vocabFile{FormatVersion: FormatVersion, Items: []VocabItem{}}
-	data, err := os.ReadFile(n.Path)
+	return f, readJSONIfExists(n.Path, f, "vocabulary file")
+}
+
+// readJSONIfExists fills v from path and leaves it unchanged when there is no
+// file yet. what names the file's content in the error.
+func readJSONIfExists(path string, v any, what string) error {
+	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return f, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := json.Unmarshal(data, f); err != nil {
-		return nil, fmt.Errorf("%s is not a valid vocabulary file: %w", n.Path, err)
+	if err := json.Unmarshal(data, v); err != nil {
+		return fmt.Errorf("%s is not a valid %s: %w", path, what, err)
 	}
-	return f, nil
+	return nil
 }
 
 func (n *Notebook) write(f *vocabFile) error {

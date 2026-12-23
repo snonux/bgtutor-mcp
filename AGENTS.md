@@ -21,7 +21,7 @@ The Taskfile uses Go Task. On systems where `task` runs Taskwarrior, use
 ## Layout
 
 - `cmd/bgtutor/`: serve, validate, and publish commands.
-- `internal/bgtutor/`: episode library, citizenship lessons/exams/progress, and vocabulary notebook.
+- `internal/bgtutor/`: episode library, citizenship lessons/exams/progress, vocabulary notebook, and mistake log.
 - `CITIZENSHIP.md`: citizenship teaching plan, MCP tools and asset format.
 - `internal/bgtutor/mcpserver/`: MCP tools and HTTP transport.
 - `internal/version.go`: CLI and server release version.
@@ -35,7 +35,7 @@ The agent writes the episode itself; no LLM API is involved. `FORMAT.md`
 defines the data format. Validate and publish before serving an episode.
 Prepared real episodes are committed to https://github.com/snonux/bgtutor-assets
 under `episodes/`; only the `001-cooking-basics` sample belongs here.
-The learner's notebook under `data/vocabulary/` is ignored by Git.
+The learner's notebook and mistake log under `data/vocabulary/` are ignored by Git.
 
 ## Code guidelines
 
