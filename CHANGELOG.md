@@ -1,5 +1,17 @@
 # Changes
 
+## Unreleased
+
+- MCP Go SDK upgraded from v1.4.1 to v1.9.1. The SDK no longer rejects
+  cross-origin browser requests itself, so the server now does.
+
+## 0.31.0
+
+- Go module path moved to `git.buetow.org/bgtutor-mcp`.
+- MCP Go SDK upgraded to v1.4.1 for its security fixes (GO-2026-4773,
+  GO-2026-4770).
+- Container image built with Go 1.27.4 on a refreshed distroless runtime.
+
 ## 0.30.0
 
 - Citizenship preparation with live grammar lessons, reading and listening

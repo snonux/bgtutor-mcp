@@ -66,7 +66,8 @@ BGTUTOR_TOKEN=$(openssl rand -hex 32) ./bgtutor serve --addr 127.0.0.1:8080
 
 With a token set, every `/mcp` request needs `Authorization: Bearer <token>`
 or `?token=<token>` on the URL (for connector UIs that only take a URL).
-`/healthz` is always open.
+`/healthz` is always open. Cross-origin browser requests to `/mcp` are rejected
+with 403, with or without a token.
 
 Transport is Streamable HTTP in stateless mode: the voice AI passes the content
 id and index on every call. Vocabulary and citizenship learning progress are
@@ -113,8 +114,8 @@ lesson content do not appear in the logs.
 ## Container image
 
 ```bash
-docker build -t bgtutor:0.30.0 .   # from the repo root
-docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.30.0
+docker build -t bgtutor:0.31.0 .   # from the repo root
+docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.31.0
 ```
 
 Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
@@ -132,9 +133,8 @@ localhost with a public `Host` header; that works when a token is set.
 
 ## Container runtime builds
 
-The Dockerfile pins the Go1.27.4 builder and Debian13 distroless nonroot
-runtime by digest. Application version remains0.30.0. The maintenance build also includes the
-merged MCP SDK1.4.1 security fixes; it does not change learner-data schemas.
+The Dockerfile pins the Go 1.27.4 builder and the Debian 13 distroless nonroot
+runtime by digest.
 Build the race-test target before publishing an image:
 
 ```sh
