@@ -87,7 +87,7 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 		t.Error("server instructions missing")
 	}
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 5 {
+	if err != nil || len(tools.Tools) != 7 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 
@@ -117,6 +117,18 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 	if list["total_matching"].(float64) != 1 {
 		t.Errorf("list_vocabulary: %v", list)
 	}
+	drill, _ := call(t, cs, "get_vocabulary_drill", nil)
+	if drill["due_count"].(float64) != 1 {
+		t.Errorf("get_vocabulary_drill: %v", drill)
+	}
+	if bad, isErr := call(t, cs, "record_vocabulary_review", map[string]any{"term": "тава", "result": "easy"}); !isErr {
+		t.Errorf("unknown result: %v", bad)
+	}
+	call(t, cs, "record_vocabulary_review", map[string]any{"term": "тава", "result": "recalled"})
+	drill, _ = call(t, cs, "get_vocabulary_drill", nil)
+	if drill["due_count"].(float64) != 0 || drill["next_due_at"] == nil {
+		t.Errorf("get_vocabulary_drill after recall: %v", drill)
+	}
 	del, _ := call(t, cs, "delete_vocabulary", map[string]any{"term": "ТАВА"})
 	if del["deleted"].(float64) != 1 {
 		t.Errorf("delete_vocabulary: %v", del)
@@ -127,6 +139,28 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 	}
 	if bad, isErr := call(t, cs, "delete_vocabulary", map[string]any{"term": " "}); !isErr {
 		t.Errorf("blank term: %v", bad)
+	}
+}
+
+// Both modes must tell the tutor to keep turns short, wait after a question, hint
+// before answering, offer new words and record drills, while mock exams stay free of hints.
+func TestInstructionsCoachTheLearner(t *testing.T) {
+	podcast, err := connect(t, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	citizenship := citizenshipConnect(t, citizenshipData(t))
+	for mode, cs := range map[string]*mcp.ClientSession{"podcast": podcast, "citizenship": citizenship} {
+		got := cs.InitializeResult().Instructions
+		for _, want := range []string{"then end your turn", "give ONE hint", "Say the full answer only after these hints",
+			"Do ONE thing per turn", "Offer to save words yourself", "record_vocabulary_review"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s instructions lack %q", mode, want)
+			}
+		}
+	}
+	if !strings.Contains(citizenship.InitializeResult().Instructions, "give no hints") {
+		t.Error("citizenship instructions must rule out hints during a mock")
 	}
 }
 

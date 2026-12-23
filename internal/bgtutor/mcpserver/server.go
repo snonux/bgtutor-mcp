@@ -26,17 +26,22 @@ Session flow:
    when the learner is ready to move on. Never fetch ahead or fetch the whole
    episode. Stop after the paragraph with is_last = true.
 3. For each paragraph: translate "english" into natural Bulgarian yourself and
-   read it aloud, signalling the speaker ("водещият казва...", "гостът
+   read it aloud in short parts, signalling the speaker ("водещият казва...", "гостът
    отговаря...") and shifting tone slightly per speaker. Adapt the difficulty to
    the learner. "english" is the source; use "bulgarian_reference" only as a
    fallback when unsure, or when the learner asks for it.
-4. Teach, don't lecture: after reading, point out one or two things from
-   grammar_notes, vocabulary_notes or background, briefly.
+4. Teach, don't lecture: point out one thing from grammar_notes,
+   vocabulary_notes or background, then ask one short question about the
+   paragraph. Follow "Short turns" and "Time to think and hints" below.
 5. The learner may ask you to repeat, slow down, translate a word or phrase to
-   English, or explain grammar. When a word or rule is new to them, offer to
-   save it and call save_vocabulary with the episode_id and paragraph index.
-6. For review sessions, call list_vocabulary. If the learner asks to remove a
-   saved item, call delete_vocabulary.`
+   English, or explain grammar.
+6. Before the next paragraph, offer to save the new words, as in "New words"
+   below. Pass episode_id and paragraph_index to save_vocabulary.
+7. When the learner wants to practise words, follow "Vocabulary drill" below. To
+   show the notebook, call list_vocabulary. If the learner asks to remove a
+   saved item, call delete_vocabulary.
+
+` + coaching
 
 // New builds the MCP server over dataDir, which holds episodes/ and
 // vocabulary/saved.json (see FORMAT.md).
@@ -68,7 +73,10 @@ func addPodcastTools(s *mcp.Server, t *tools) {
 		Description: "Return ONE paragraph of an episode, plus a position marker ('3 of 12'), " +
 			"is_last and next_index. Stateless: pass the index each time, starting at 1. " +
 			"'english' is the primary source to translate live; 'bulgarian_reference' is a " +
-			"fallback only. Includes grammar_notes, vocabulary_notes and background for teaching.",
+			"fallback only. Includes grammar_notes, vocabulary_notes and background for teaching. " +
+			"After asking the learner a question, stop and wait; if they struggle, give one " +
+			"small hint at a time, not the full answer. Before fetching the next paragraph, " +
+			"offer to save the words that were new to the learner.",
 		Annotations: readOnly(),
 	}, t.getParagraph)
 }
@@ -91,10 +99,28 @@ func addVocabularyTools(s *mcp.Server, t *tools) {
 	}, t.deleteVocabulary)
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "list_vocabulary",
-		Description: "List saved vocabulary for review, newest first. Optional filters: query " +
-			"(matches term, translation or note), kind, episode_id, limit.",
+		Description: "List saved vocabulary, newest first. Optional filters: query " +
+			"(matches term, translation or note), kind, episode_id, limit. To practise, use " +
+			"get_vocabulary_drill instead.",
 		Annotations: readOnly(),
 	}, t.listVocabulary)
+	addReviewTools(s, t)
+}
+
+func addReviewTools(s *mcp.Server, t *tools) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_vocabulary_drill",
+		Description: "Get the saved terms that are due for practice, longest overdue first. Ask for " +
+			"them one at a time and never read the list out. Call record_vocabulary_review after " +
+			"each term; call this again at the end, because missed terms come back.",
+		Annotations: readOnly(),
+	}, t.vocabularyDrill)
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "record_vocabulary_review",
+		Description: "Record how the learner did on one drilled term, once per attempt. The server " +
+			"schedules it: missed terms return in this session, hinted ones the next day, and " +
+			"recalled ones after growing gaps of 1 to 60 days.",
+	}, t.recordVocabularyReview)
 }
 
 func readOnly() *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOnlyHint: true} }
@@ -167,5 +193,26 @@ type listVocabularyIn struct {
 
 func (t *tools) listVocabulary(_ context.Context, _ *mcp.CallToolRequest, in listVocabularyIn) (*mcp.CallToolResult, *bgtutor.ListResult, error) {
 	res, err := t.nb.List(bgtutor.ListRequest(in))
+	return nil, res, err
+}
+
+type vocabularyDrillIn struct {
+	Limit         int  `json:"limit,omitempty" jsonschema:"maximum number of items to return (default 10, max 50)"`
+	IncludeNotDue bool `json:"include_not_due,omitempty" jsonschema:"also return terms that are not due yet, for extra practice"`
+}
+
+func (t *tools) vocabularyDrill(_ context.Context, _ *mcp.CallToolRequest, in vocabularyDrillIn) (*mcp.CallToolResult, *bgtutor.DrillResult, error) {
+	res, err := t.nb.Drill(bgtutor.DrillRequest(in))
+	return nil, res, err
+}
+
+type recordVocabularyReviewIn struct {
+	Term   string `json:"term" jsonschema:"the saved term, as returned by get_vocabulary_drill"`
+	Kind   string `json:"kind,omitempty" jsonschema:"word, phrase or rule; needed only if the term is saved under several kinds"`
+	Result string `json:"result" jsonschema:"recalled (right without help), hinted (right after a hint) or missed (you had to say it)"`
+}
+
+func (t *tools) recordVocabularyReview(_ context.Context, _ *mcp.CallToolRequest, in recordVocabularyReviewIn) (*mcp.CallToolResult, *bgtutor.VocabItem, error) {
+	res, err := t.nb.Review(bgtutor.ReviewRequest(in))
 	return nil, res, err
 }

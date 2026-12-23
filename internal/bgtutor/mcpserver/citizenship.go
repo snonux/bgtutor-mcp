@@ -43,7 +43,7 @@ answers against the retrieved section, explaining uncertainty rather than
 claiming an objective score. After testing, record_citizenship_progress with
 review or mastered and a short note about mistakes; never mark mastery simply
 because material was read. Recheck mastery later. Offer save_vocabulary for new
-words, phrases and rules; list_vocabulary for review; delete only on request.
+words, phrases and rules; get_vocabulary_drill for practice; delete only on request.
 
 Question practice: get_citizenship_question returns a single numbered question
 without a key. Read its passage/table for reading questions and preserve the
@@ -72,7 +72,13 @@ or ends the mock. Then call grade_citizenship_exam once; it saves the score and
 weak topics for later sessions. Explain errors and return to the relevant study
 sections. The 12/20 pass mark describes these practice papers, not a guarantee
 of citizenship. Aim for consistent 17+ across fresh papers, not memorised keys.
-All tools use explicit material/test ids and indexes; no active session is stored.`
+All tools use explicit material/test ids and indexes; no active session is stored.
+
+During a mock, leave time to think but give no hints and no word meanings: the
+hint and new-word steps below are for guided study, question practice, listening
+and interview rehearsal only. Save words from a mock after it is graded.
+
+` + coaching
 
 type citizenshipTools struct {
 	lib     *bgtutor.CitizenshipLibrary
