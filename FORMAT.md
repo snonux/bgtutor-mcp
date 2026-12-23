@@ -12,7 +12,8 @@ data/
 │   │   └── audio.mp3          # optional, reference only (not served)
 │   └── 002-.../
 └── vocabulary/
-    └── saved.json             # created by save_vocabulary on first use
+    ├── saved.json             # created by save_vocabulary on first use
+    └── mistakes.json          # created by log_mistake on first use
 ```
 
 The folder name is the **episode id**. Use `NNN-short-slug` (lowercase letters,
@@ -131,6 +132,37 @@ item one step up (due after 1, 3, 7, 14, 30, then 60 days), `hinted` puts it bac
 to the 1-day step, and `missed` makes it due again at once. Items fall due four
 hours early, and recalling an item before it is due does not postpone it.
 
+## vocabulary/mistakes.json
+
+Written by the server: what the learner said wrong, for later quizzes. It is
+personal and git-ignored like the notebook, and podcast and citizenship mode
+share it.
+
+```json
+{
+  "format_version": 1,
+  "items": [
+    {
+      "id": 1,
+      "correct": "Той ме вижда",
+      "said": ["Той ми вижда"],
+      "meaning": "He sees me",
+      "category": "grammar",
+      "rule": "direct object: ме, not ми",
+      "times_made": 1,
+      "logged_at": "2026-12-23T18:30:00Z",
+      "last_made_at": "2026-12-23T18:30:00Z"
+    }
+  ]
+}
+```
+
+`category` is one of `grammar`, `word_choice`, `word_order`, `pronunciation`,
+`other`. `correct` identifies a mistake, ignoring case, punctuation and spacing.
+Making it again bumps `times_made`, adds a new wrong version to `said` and makes
+it due at once. A quizzed mistake has the same `review` object, on the same
+schedule, as a drilled vocabulary item.
+
 ## Validation
 
 `bgtutor validate [id...]` checks folders against this spec and lists every
@@ -141,6 +173,6 @@ listed with `ready: false` and a reason, and `get_paragraph` refuses it.
 
 Citizenship mode uses the assets repo's `citizenship-test/` folder and stores
 personal learning progress in `citizenship-progress/saved.json`, alongside
-the shared vocabulary notebook. Markdown lessons, practice papers, prepared
+the shared vocabulary notebook and mistake log. Markdown lessons, practice papers, prepared
 JSON official tests and progress are documented in [CITIZENSHIP.md](CITIZENSHIP.md).
 Podcast format version 1 is unchanged.

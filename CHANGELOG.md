@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mistake log: the AI records what the learner says wrong with `log_mistake`, and
+  offers a quiz on it in a later session with `get_mistake_quiz` and
+  `record_mistake_review`, on the same spacing as vocabulary. `list_mistakes` and
+  `delete_mistake` show and correct the log. Existing notebooks are unchanged.
 - "Just read it to me": `read_episode` returns a podcast episode in parts of
   about a minute, in Bulgarian, English or both, to be read aloud without
   questions.

@@ -87,7 +87,7 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 		t.Error("server instructions missing")
 	}
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 8 {
+	if err != nil || len(tools.Tools) != 13 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 
