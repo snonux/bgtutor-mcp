@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- "Just read it to me": `read_episode` returns a podcast episode in parts of
+  about a minute, in Bulgarian, English or both, to be read aloud without
+  questions.
 - Both tutor modes now tell the AI to stop after each question so the learner can
   think, and to give one small hint at a time before the full answer. Mock exams
   stay free of hints.

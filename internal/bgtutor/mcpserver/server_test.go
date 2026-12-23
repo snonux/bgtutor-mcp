@@ -87,7 +87,7 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 		t.Error("server instructions missing")
 	}
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 7 {
+	if err != nil || len(tools.Tools) != 8 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 
@@ -106,6 +106,14 @@ func TestSessionFlowOverHTTP(t *testing.T) {
 	bad, isErr := call(t, cs, "get_paragraph", map[string]any{"episode_id": "001-cooking-basics", "index": 10})
 	if !isErr || !strings.Contains(bad["error"].(string), "1 to 9") {
 		t.Errorf("out of range: %v", bad)
+	}
+
+	part, _ := call(t, cs, "read_episode", map[string]any{"episode_id": "001-cooking-basics", "language": "both"})
+	if line := part["lines"].([]any)[0].(map[string]any); line["speaker"] != "Anna" || line["bulgarian"] == nil || line["english"] == nil {
+		t.Errorf("read_episode: %v", part)
+	}
+	if bad, isErr := call(t, cs, "read_episode", map[string]any{"episode_id": "001-cooking-basics", "language": "german"}); !isErr {
+		t.Errorf("unknown language: %v", bad)
 	}
 
 	saved, _ := call(t, cs, "save_vocabulary", map[string]any{
