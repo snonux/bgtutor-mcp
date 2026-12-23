@@ -34,6 +34,11 @@ type HTTPOptions struct {
 // tunnel or local reverse proxy produces, so the protection is turned off when
 // a token is configured: the token already stops a malicious web page from
 // using the server, which is what the protection is for.
+//
+// The SDK applies no cross-origin protection of its own, so the handler is
+// wrapped in net/http's: a web page on another site must not be able to run
+// tools through the learner's browser. Clients that aren't browsers send
+// neither Origin nor Sec-Fetch-Site and are unaffected.
 func Handler(server *mcp.Server, opts HTTPOptions) http.Handler {
 	mcpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
@@ -46,7 +51,7 @@ func Handler(server *mcp.Server, opts HTTPOptions) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	var h http.Handler = mcpHandler
+	h := http.NewCrossOriginProtection().Handler(mcpHandler)
 	if opts.Token != "" {
 		h = requireToken(opts.Token, h)
 	}

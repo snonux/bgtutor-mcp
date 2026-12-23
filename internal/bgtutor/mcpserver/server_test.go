@@ -208,3 +208,27 @@ func TestWorksBehindTunnel(t *testing.T) {
 		}
 	}
 }
+
+// A web page on another site must not reach the tools, whether or not a token
+// is configured; clients that send no browser headers must still get through.
+func TestRejectsCrossOriginRequests(t *testing.T) {
+	const body = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+	for _, token := range []string{"", "secret"} {
+		h := Handler(New(t.TempDir()), HTTPOptions{Token: token})
+		for site, want := range map[string]int{
+			"cross-site": http.StatusForbidden, "same-origin": http.StatusOK, "": http.StatusOK,
+		} {
+			req := httptest.NewRequest(http.MethodPost, "/mcp?token="+token, strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			if site != "" {
+				req.Header.Set("Sec-Fetch-Site", site)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != want {
+				t.Errorf("token %q, Sec-Fetch-Site %q: status %d, want %d", token, site, rec.Code, want)
+			}
+		}
+	}
+}
