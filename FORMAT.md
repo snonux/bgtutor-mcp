@@ -141,6 +141,7 @@ share it.
 ```json
 {
   "format_version": 1,
+  "last_id": 1,
   "items": [
     {
       "id": 1,
@@ -162,6 +163,10 @@ share it.
 Making it again bumps `times_made`, adds a new wrong version to `said` and makes
 it due at once. A quizzed mistake has the same `review` object, on the same
 schedule, as a drilled vocabulary item.
+
+`last_id` is the highest `id` given out so far. It never goes down, so the `id` of
+a deleted mistake is not used again. A log from an older version has no `last_id`
+and gets one, from the highest `id` in `items`, the next time it is written.
 
 ## Validation
 

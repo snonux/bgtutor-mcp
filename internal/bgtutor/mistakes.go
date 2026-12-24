@@ -27,8 +27,13 @@ type Mistake struct {
 	Review *ReviewState `json:"review,omitempty"`
 }
 
+// mistakeFile is the content of vocabulary/mistakes.json. LastID is the highest
+// id given out so far. The items alone cannot tell, because the mistake that had
+// it may be deleted, and giving its id to a new mistake would let a repeated
+// delete or review of the old one hit the new one.
 type mistakeFile struct {
 	FormatVersion int       `json:"format_version"`
+	LastID        int       `json:"last_id"`
 	Items         []Mistake `json:"items"`
 }
 
@@ -97,16 +102,15 @@ func (l *MistakeLog) Log(req MistakeRequest) (*MistakeResult, error) {
 		return nil, err
 	}
 	stamp := l.now().UTC().Format(time.RFC3339)
-	maxID := 0
 	for i := range f.Items {
 		if samePhrase(f.Items[i].Correct, req.Correct) {
 			f.Items[i].madeAgain(req, stamp)
 			return &MistakeResult{Status: "made_again", Mistake: f.Items[i]}, l.write(f)
 		}
-		maxID = max(maxID, f.Items[i].ID)
 	}
+	f.LastID++
 	m := Mistake{
-		ID: maxID + 1, Correct: req.Correct, Said: []string{req.Said}, Meaning: req.Meaning,
+		ID: f.LastID, Correct: req.Correct, Said: []string{req.Said}, Meaning: req.Meaning,
 		Category: req.Category, Rule: req.Rule, TimesMade: 1, LoggedAt: stamp, LastMade: stamp,
 	}
 	if m.Category == "" {
@@ -207,7 +211,13 @@ func (l *MistakeLog) find(id int) (*mistakeFile, int, error) {
 
 func (l *MistakeLog) read() (*mistakeFile, error) {
 	f := &mistakeFile{FormatVersion: FormatVersion, Items: []Mistake{}}
-	return f, readJSONIfExists(l.Path, f, "mistake log")
+	err := readJSONIfExists(l.Path, f, "mistake log")
+	// A log from before last_id only has its items to go by. Catching up on every
+	// read means that Delete also stores the id it is about to remove.
+	for i := range f.Items {
+		f.LastID = max(f.LastID, f.Items[i].ID)
+	}
+	return f, err
 }
 
 func (l *MistakeLog) write(f *mistakeFile) error { return WriteJSONAtomic(l.Path, f) }

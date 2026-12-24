@@ -112,6 +112,49 @@ func TestListAndDeleteMistakes(t *testing.T) {
 	wantTerms(t, quizPhrases(t, l), "Виждам го")
 }
 
+// A client may repeat a delete or review with the id of a mistake that is gone.
+// That must fail and not reach a mistake logged since, even after a restart.
+func TestDeletedMistakeIDIsNotReused(t *testing.T) {
+	for name, reopen := range map[string]func(*MistakeLog) *MistakeLog{
+		"same process":  func(l *MistakeLog) *MistakeLog { return l },
+		"after restart": func(l *MistakeLog) *MistakeLog { return &MistakeLog{Path: l.Path, now: l.now} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			l, _ := mistakeLog(t)
+			a := logMistake(t, l, MistakeRequest{Said: "x", Correct: "A"}).Mistake
+			if _, err := l.Delete(a.ID); err != nil {
+				t.Fatal(err)
+			}
+			l = reopen(l)
+			logMistake(t, l, MistakeRequest{Said: "y", Correct: "B"})
+			l = reopen(l)
+			if m, err := l.Review(a.ID, ReviewMissed); err == nil {
+				t.Errorf("stale id %d reviewed %q", a.ID, m.Correct)
+			}
+			if m, err := l.Delete(a.ID); err == nil {
+				t.Errorf("stale id %d deleted %q", a.ID, m.Correct)
+			}
+			wantTerms(t, quizPhrases(t, l), "B")
+		})
+	}
+}
+
+// Logs from before last_id must not lose the highest id when its mistake is deleted.
+func TestDeletedMistakeIDIsNotReusedInOldLog(t *testing.T) {
+	l, _ := mistakeLog(t)
+	l.Path = filepath.Join(t.TempDir(), "old.json")
+	old := `{"format_version": 1, "items": [{"id": 2, "correct": "A", "said": ["x"]}, {"id": 3, "correct": "B", "said": ["y"]}]}`
+	if err := os.WriteFile(l.Path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Delete(3); err != nil {
+		t.Fatal(err)
+	}
+	if m := logMistake(t, l, MistakeRequest{Said: "z", Correct: "C"}).Mistake; m.ID != 4 {
+		t.Errorf("new mistake got id %d, want 4", m.ID)
+	}
+}
+
 func TestMistakeErrors(t *testing.T) {
 	l, _ := mistakeLog(t)
 	for _, req := range []MistakeRequest{
