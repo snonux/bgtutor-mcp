@@ -9,7 +9,8 @@ enum Cmd {
   help('?', 'General', 'Keyboard help and fuzzy search'),
   back('h q Esc', 'General', 'Back or close dialog'),
   exit('q', 'Connect', 'Quit BG Tutor'),
-  vault('f', 'Connect', 'Connect with foostore'),
+  vault('f', 'Connect', 'Connect with foostore or saved Android keys'),
+  remember('r', 'Connect', 'Remember credentials on Android'),
   token('i', 'Connect', 'Edit f3s bearer token'),
   api('a', 'Connect', 'Edit OpenAI API key'),
   connect('Enter l', 'Connect', 'Browse lessons with entered keys'),
@@ -36,12 +37,14 @@ enum Cmd {
   stopSample('Space s', 'Voices', 'Stop sample playback'),
   insert('i', 'Lesson', 'Type a reply, Enter to send'),
   send('Enter', 'Lesson', 'Send typed reply'),
-  mic('m Space', 'Lesson', 'Record or send microphone audio'),
+  mic('m Space', 'Lesson', 'Interrupt and record, or send recording'),
   cancel('x', 'Lesson', 'Discard manual recording'),
   hands('f', 'Lesson', 'Start or stop hands-free conversation'),
   language('b', 'Lesson', 'Switch BG / EN recognition'),
   replay('r', 'Lesson', 'Replay last answer'),
-  stop('s Space', 'Lesson', 'Stop audio or interrupt'),
+  stop('s', 'Lesson', 'Stop audio'),
+  skip('Space', 'Hands-free', 'Interrupt playback'),
+  overlap('t', 'Hands-free setup', 'Toggle voice interruptions'),
   down('j Down', 'Lesson and help', 'Scroll down'),
   up('k Up', 'Lesson and help', 'Scroll up'),
   top('gg Home', 'Lesson and help', 'Scroll to top'),
@@ -93,14 +96,12 @@ class _ViKeysState extends State<ViKeys> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isLinux) FocusManager.instance.addEarlyKeyEventHandler(handle);
+    FocusManager.instance.addEarlyKeyEventHandler(handle);
   }
 
   @override
   void dispose() {
-    if (Platform.isLinux) {
-      FocusManager.instance.removeEarlyKeyEventHandler(handle);
-    }
+    FocusManager.instance.removeEarlyKeyEventHandler(handle);
     super.dispose();
   }
 
@@ -235,7 +236,13 @@ class _HelpState extends State<_Help> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = Cmd.values.where((c) => matches(c, query.text)).toList();
+    final entries = Cmd.values
+        .where(
+          (c) =>
+              (c != Cmd.remember || Platform.isAndroid) &&
+              matches(c, query.text),
+        )
+        .toList();
     return ViKeys(
       {
         Cmd.clear: clear,

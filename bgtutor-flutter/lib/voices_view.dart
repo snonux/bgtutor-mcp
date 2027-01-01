@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -222,7 +221,7 @@ class _VoicesState extends State<Voices> {
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Tutor voice'),
-        actions: [if (Platform.isLinux) const HelpButton()],
+        actions: const [HelpButton()],
       ),
       body: SafeArea(
         child: Center(

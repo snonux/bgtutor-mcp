@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'usage.dart';
+import 'echo.dart';
 import 'speech.dart';
 
 import 'package:record/record.dart';
@@ -120,6 +121,11 @@ class Session extends ChangeNotifier {
     if (phase == Phase.listening) unawaited(finish(cancel: true));
     if (phase == Phase.speaking) unawaited(silence());
   }
+
+  bool allowInterruptions = true;
+  PlaybackFilter? _filter;
+  final _tail = Stopwatch();
+  bool _replaying = false;
 
   Future<void> startHandsFree() async {
     if (phase != Phase.ready || _background) return;
@@ -272,6 +278,11 @@ class Session extends ChangeNotifier {
   void _phase(Phase next, [String? message]) {
     if (phase == Phase.ended) return;
     _timer?.cancel();
+    if (phase == Phase.speaking) {
+      _tail
+        ..reset()
+        ..start();
+    }
     if (phase == Phase.speaking || next == Phase.ready || next == Phase.ended) {
       _captions?.revealAll();
     }
@@ -344,7 +355,7 @@ class Session extends ChangeNotifier {
         }
         _last = _pcm.takeBytes();
         _captions = transcript.takeTrack(_last!);
-        unawaited(play());
+        unawaited(play(replay: false));
       case 'error':
         _end(
           'Realtime error (${e["error"]["code"] ?? "unknown"}). Check key, model access and credits.',
@@ -354,7 +365,7 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> play() async {
+  Future<void> play({bool replay = true}) async {
     if (_last == null || _last!.isEmpty) {
       _phase(Phase.ready, 'No audio returned.');
       return;
@@ -364,6 +375,9 @@ class Session extends ChangeNotifier {
       return;
     }
     _elapsed = Duration.zero;
+    _replaying = replay;
+    _filter = PlaybackFilter(_last!);
+    _tail.stop();
     _captions?.rewind();
     _phase(Phase.speaking);
     try {
@@ -391,9 +405,11 @@ class Session extends ChangeNotifier {
   void _interrupt() {
     // Change state synchronously. A late playback completion must not
     // swallow the new turn or reveal the rest of the interrupted answer.
-    _captions?.interrupt(_elapsed, _voice.truncate);
-    _captions = null;
-    _last = null;
+    if (!_replaying) {
+      _captions?.interrupt(_elapsed, _voice.truncate);
+      _captions = null;
+      _last = null;
+    }
     _phase(Phase.ready);
     unawaited(_speaker.stop());
   }
@@ -416,6 +432,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> listen() async {
+    if (phase == Phase.speaking && !handsFree) _interrupt();
     if (phase != Phase.ready) return;
     _phase(Phase.switching);
     try {
@@ -441,6 +458,9 @@ class Session extends ChangeNotifier {
         encoder: AudioEncoder.pcm16bits,
         sampleRate: Voice.rate,
         numChannels: 1,
+        androidConfig: AndroidRecordConfig(
+          audioSource: AndroidAudioSource.voiceCommunication,
+        ),
         echoCancel: true,
         noiseSuppress: true,
       ),
@@ -471,11 +491,32 @@ class Session extends ChangeNotifier {
     await _mic.stop();
   }
 
+  // Suppress playback before it can create a VAD event or a conversation
+  // item. Keep matching for the device's buffered audio after playback ends.
+  Uint8List _filterMic(Uint8List bytes) {
+    final filter = _filter;
+    if (filter == null) return bytes;
+    final speaking = phase == Phase.speaking;
+    if (speaking || (_tail.isRunning && _tail.elapsedMilliseconds < 450)) {
+      if (handsFree && !allowInterruptions) return Uint8List(0);
+      return filter.process(bytes, _elapsed);
+    }
+    _filter = null;
+    final remaining = filter.flush();
+    if (remaining.isEmpty) return bytes;
+    return (BytesBuilder()
+          ..add(remaining)
+          ..add(bytes))
+        .takeBytes();
+  }
+
   void _chunk(Uint8List bytes) {
     if (phase != Phase.listening && !(handsFree && phase == Phase.speaking)) {
       return;
     }
-    _voice.audio(bytes);
+    final filtered = _filterMic(bytes);
+    if (filtered.isEmpty) return;
+    _voice.audio(filtered);
     if (phase == Phase.speaking) return;
     _sent += bytes.length;
     final samples = ByteData.sublistView(bytes);
@@ -495,6 +536,11 @@ class Session extends ChangeNotifier {
       // In hands-free mode the same stream spans listening and playback.
       // No audio is forwarded while waiting for the server or approving tools.
       if (detected) _voice.discard();
+      if (!detected && !cancel && _filter != null) {
+        final tail = _filter!.flush();
+        if (tail.isNotEmpty) _voice.audio(tail);
+      }
+      _filter = null;
       if (!handsFree) await _closeMic();
       if (phase == Phase.ended) return;
       if (cancel || (!detected && _sent < Voice.rate ~/ 2)) {

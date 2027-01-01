@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -164,10 +165,12 @@ class _ConnectState extends State<Connect> {
   @override
   Widget build(BuildContext context) => ViKeys(
     {
-      Cmd.exit: () => exit(0),
+      Cmd.exit: () => SystemNavigator.pop(),
       if (!busy) ...{
         Cmd.voices: () => showVoices(context, key.text.trim()),
-        Cmd.vault: () => connect(vault: true),
+        Cmd.vault: () => connect(vault: Platform.isLinux),
+        if (Platform.isAndroid)
+          Cmd.remember: () => setState(() => remember = !remember),
         Cmd.token: tokenFocus.requestFocus,
         Cmd.api: apiFocus.requestFocus,
         Cmd.connect: connect,
@@ -430,7 +433,7 @@ class _LibraryState extends ConsumerState<Library> {
               'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
               style: const TextStyle(fontSize: 13, color: pine),
             ),
-            if (Platform.isLinux) const HelpButton(),
+            const HelpButton(),
             const SizedBox(width: 8),
           ],
         ),
@@ -438,9 +441,7 @@ class _LibraryState extends ConsumerState<Library> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView.builder(
-              scrollCacheExtent: Platform.isLinux
-                  ? const ScrollCacheExtent.pixels(50000)
-                  : null,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
               itemCount: chapters.length + 1,
               itemBuilder: (_, index) {
@@ -573,12 +574,10 @@ class _LibraryState extends ConsumerState<Library> {
   }
 
   Widget tile(Chapter c, int index) => Card(
-    key: Platform.isLinux ? selection.key(index) : null,
+    key: selection.key(index),
     margin: const EdgeInsets.only(bottom: 7),
     elevation: 0,
-    color: Platform.isLinux && selection.index == index
-        ? const Color(0xffbeebd5)
-        : Colors.white,
+    color: selection.index == index ? const Color(0xffbeebd5) : Colors.white,
     child: ListTile(
       onTap: () => open(c),
       minTileHeight: 68,

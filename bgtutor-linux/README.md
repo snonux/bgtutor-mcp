@@ -37,8 +37,9 @@ letters are ordinary input. Press Esc to return to shortcuts.
 | Library | `/` search, `x` clear, `r` resume, `w` words, `m` mistakes, `e` exams, `i` interview |
 | Connect or library | `v` voices and models |
 | Voices | `b` / `e` Bulgarian or English clip, Space stop, `c` test chat, `m` switch model, `a` check API, Enter save |
-| Lesson | `i` type, Enter send, Space record/send or stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
+| Lesson | `i` type, Enter send, Space interrupt and record or send, `s` stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
 | Lesson and help | `j` / `k` scroll, `gg` / `G` top or bottom |
+| Hands-free | `t` toggle automatic interruptions in setup, Space skip during playback |
 | Confirmation | `y` approve, `n` decline |
 | Library or lesson | `u` monthly API usage |
 | Usage | `i` amount, `d` day, `o` OpenAI billing, `s` save |

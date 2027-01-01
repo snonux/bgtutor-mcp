@@ -79,7 +79,7 @@ packages:
       path: "../bgtutor-flutter"
       relative: true
     source: path
-    version: "0.2.0+2"
+    version: "0.2.1+3"
   boolean_selector:
     dependency: transitive
     description:

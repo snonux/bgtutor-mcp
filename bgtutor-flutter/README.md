@@ -53,6 +53,13 @@ much per token. **Check API models** lists the Realtime aliases visible to your
 key, including specialized models. A listing alone does not establish Bulgarian
 pronunciation quality or compatibility with this app.
 
+## Interrupt and talk
+
+In manual mode, tap **Interrupt & talk** or press Space on a keyboard to
+stop the tutor and start recording. Press Space again to send, or `x` to
+discard. Use the stop icon or `s` to stop without starting a recording.
+Text fields keep normal spaces. Press Esc to leave a text field.
+
 ## Hands-free conversation
 
 After the first reply choose **Hands-free conversation** and **Start listening**.
@@ -63,6 +70,13 @@ The microphone stays active, including during playback, and audio streams to
 OpenAI while listening or speaking. The app pauses forwarding while waiting for
 a reply. A spoken turn has a 45-second limit. After five quiet minutes the
 app stops listening. Tap **Stop hands-free** to return to typing or manual voice.
+
+A local echo filter checks for delayed copies of the tutor audio before
+sending microphone samples to voice detection. Speaker volume and room
+acoustics can affect it. If you still hear feedback, uncheck **Speak to
+interrupt** when starting hands-free mode. The app will withhold microphone
+audio during playback and for 450 ms afterwards, then listen automatically.
+Tap skip or press Space to interrupt manually in this mode.
 
 On Android allow microphone and notification access. You can lock the screen
 and stop hands-free mode from the notification. Unlock to approve any changes

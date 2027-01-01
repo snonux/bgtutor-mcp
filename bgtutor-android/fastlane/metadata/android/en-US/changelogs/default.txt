@@ -1,1 +1,1 @@
-Compare ten tutor voices with offline Bulgarian and English samples. Start a live test chat without sharing your lessons. Choose Realtime 2.1 mini or 2.1, check which models your API key lists, and save your choice for future lessons.
+Filter speaker echo while letting you speak over the tutor. Turn off Speak to interrupt in hands-free setup to mute input during playback. In manual mode tap Interrupt & talk or press Space to stop the tutor and record immediately. Android now supports the Linux keyboard shortcuts and searchable help.

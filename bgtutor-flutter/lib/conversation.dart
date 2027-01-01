@@ -134,7 +134,13 @@ class _ConversationState extends State<Conversation>
       Cmd.mic: session.finish,
       Cmd.cancel: () => session.finish(cancel: true),
     },
-    if (session.phase == Phase.speaking) Cmd.stop: session.silence,
+    if (session.phase == Phase.speaking) ...{
+      Cmd.stop: session.silence,
+      if (session.handsFree)
+        Cmd.skip: session.silence
+      else
+        Cmd.mic: session.listen,
+    },
   }, child: Scaffold(appBar: header(), body: conversation()));
 
   PreferredSizeWidget header() => AppBar(
@@ -244,7 +250,8 @@ class _ConversationState extends State<Conversation>
                     : 'Listening • speak when ready',
               Phase.listening =>
                 'Listening in ${session.language == 'bg' ? 'Bulgarian' : 'English'} • 45s limit',
-              Phase.speaking when session.handsFree =>
+              Phase.speaking
+                  when session.handsFree && session.allowInterruptions =>
                 'Speaking • talk to interrupt',
               Phase.speaking => 'AI tutor speaking',
               Phase.ready => 'Your turn • tap to speak or type',
@@ -277,10 +284,21 @@ class _ConversationState extends State<Conversation>
           else if (recording)
             recordButtons()
           else if (phase == Phase.speaking)
-            FilledButton.icon(
-              onPressed: session.silence,
-              icon: const Icon(Icons.stop),
-              label: const Text('Stop audio'),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                IconButton.outlined(
+                  onPressed: session.silence,
+                  tooltip: 'Stop audio',
+                  icon: const Icon(Icons.stop),
+                ),
+                FilledButton.icon(
+                  onPressed: session.listen,
+                  icon: const Icon(Icons.mic),
+                  label: const Text('Interrupt & talk'),
+                ),
+              ],
             )
           else
             compose(ready),
@@ -296,32 +314,55 @@ class _ConversationState extends State<Conversation>
   }
 
   Future<void> _handsFree() async {
+    var overlap = session.allowInterruptions;
     final agreed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => ViKeys(
-        {
-          Cmd.allow: () => Navigator.pop(ctx, true),
-          Cmd.decline: () => Navigator.pop(ctx, false),
-          Cmd.back: () => Navigator.pop(ctx, false),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          void toggle() => update(() => overlap = !overlap);
+          return ViKeys(
+            {
+              Cmd.allow: () => Navigator.pop(ctx, true),
+              Cmd.decline: () => Navigator.pop(ctx, false),
+              Cmd.back: () => Navigator.pop(ctx, false),
+              Cmd.overlap: toggle,
+            },
+            child: AlertDialog(
+              scrollable: true,
+              title: const Text('Hands-free conversation'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Your microphone streams to OpenAI, even with the screen locked on Android. Pause to send. API charges apply. Listening stops after five quiet minutes or when you leave.',
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Speak to interrupt'),
+                    subtitle: const Text(
+                      'Turn off to mute the mic during playback on speakers.',
+                    ),
+                    value: overlap,
+                    onChanged: (_) => toggle(),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Start listening'),
+                ),
+              ],
+            ),
+          );
         },
-        child: AlertDialog(
-          title: const Text('Hands-free conversation'),
-          content: const Text(
-            'The microphone streams to OpenAI while you or the tutor speak, even with the screen locked on Android. Speak to interrupt and pause to send. Use headphones to avoid echo. API charges apply. Listening stops after five quiet minutes or when you leave this lesson.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Start listening'),
-            ),
-          ],
-        ),
       ),
     );
+    if (agreed == true) session.allowInterruptions = overlap;
     if (agreed == true && mounted) await session.startHandsFree();
   }
 
