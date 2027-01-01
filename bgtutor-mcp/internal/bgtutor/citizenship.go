@@ -96,7 +96,7 @@ func (l *CitizenshipLibrary) Catalog() (*CitizenshipCatalog, error) {
 	for _, path := range files {
 		id := strings.TrimSuffix(path, filepath.Ext(path))
 		if isCitizenshipTest(path) {
-			test, err := l.Test(id)
+			test, err := readCitizenshipTest(filepath.Join(l.Dir, filepath.FromSlash(path)), id)
 			item := CitizenshipTestSummary{ID: id, Title: id}
 			if err != nil {
 				item.Problem = err.Error()
@@ -105,11 +105,7 @@ func (l *CitizenshipLibrary) Catalog() (*CitizenshipCatalog, error) {
 			}
 			out.Tests = append(out.Tests, item)
 		} else {
-			data, err := os.ReadFile(filepath.Join(l.Dir, filepath.FromSlash(path)))
-			if err != nil {
-				return nil, fmt.Errorf("read %s: %w", path, err)
-			}
-			title, sections, err := citizenshipDocumentSections(path, string(data))
+			title, sections, err := readDocument(filepath.Join(l.Dir, filepath.FromSlash(path)))
 			if err != nil {
 				return nil, fmt.Errorf("read %s: %w", path, err)
 			}
@@ -119,17 +115,21 @@ func (l *CitizenshipLibrary) Catalog() (*CitizenshipCatalog, error) {
 	return out, nil
 }
 
+func readDocument(path string) (string, []string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", nil, err
+	}
+	return citizenshipDocumentSections(path, string(data))
+}
+
 // Lesson returns one section without exposing practice-test answer keys.
 func (l *CitizenshipLibrary) Lesson(id string, index int) (*CitizenshipLesson, error) {
 	path, err := l.find(id, false)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read lesson %q: %w", id, err)
-	}
-	title, sections, err := citizenshipDocumentSections(path, string(data))
+	title, sections, err := readDocument(path)
 	if err != nil {
 		return nil, fmt.Errorf("read lesson %q: %w", id, err)
 	}
@@ -151,6 +151,10 @@ func (l *CitizenshipLibrary) Test(id string) (*CitizenshipTest, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readCitizenshipTest(path, id)
+}
+
+func readCitizenshipTest(path, id string) (*CitizenshipTest, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read test %q: %w", id, err)
@@ -196,7 +200,25 @@ func (l *CitizenshipLibrary) files() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read citizenship library %q (use --data-dir pointing to bgtutor-assets): %w", l.Dir, err)
 	}
-	return files, nil
+	return files, checkMaterialIDs(files)
+}
+
+// Exams and lessons have distinct MCP lookups. Within either collection
+// an extensionless ID must identify exactly one file.
+func checkMaterialIDs(files []string) error {
+	type key struct {
+		id   string
+		exam bool
+	}
+	seen := make(map[key]string, len(files))
+	for _, path := range files {
+		k := key{strings.TrimSuffix(path, filepath.Ext(path)), isCitizenshipTest(path)}
+		if prev, found := seen[k]; found {
+			return fmt.Errorf("ambiguous citizenship ID %q for %q and %q", k.id, prev, path)
+		}
+		seen[k] = path
+	}
+	return nil
 }
 
 // find resolves only catalogued files. This blocks traversal and prevents a

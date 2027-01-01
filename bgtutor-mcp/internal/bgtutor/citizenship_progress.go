@@ -3,6 +3,7 @@ package bgtutor
 import (
 	"crypto/sha256"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,7 @@ func NewCitizenshipTracker(path string, lib *CitizenshipLibrary) *CitizenshipTra
 
 // Plan returns every available study section and progress that still matches its content.
 func (t *CitizenshipTracker) Plan() (*CitizenshipPlan, error) {
-	catalog, err := t.Library.Catalog()
+	files, err := t.Library.files()
 	if err != nil {
 		return nil, err
 	}
@@ -78,16 +79,23 @@ func (t *CitizenshipTracker) Plan() (*CitizenshipPlan, error) {
 		return nil, err
 	}
 	plan := &CitizenshipPlan{Phases: citizenshipPhases(), Sections: []CitizenshipPlanSection{}, Exams: progress.Exams}
-	for _, material := range catalog.Materials {
-		if material.ID == "sources" || material.ID == "study/grammar-rules/README" || material.ID == "videos/README" {
+	// Use one inventory per request. Reading each document once also keeps
+	// the section count and hashes consistent if the file changes mid-call.
+	for _, path := range files {
+		if isCitizenshipTest(path) {
 			continue
 		}
-		for index := 1; index <= material.Sections; index++ {
-			lesson, err := t.Library.Lesson(material.ID, index)
-			if err != nil {
-				return nil, err
-			}
-			section := planSection(lesson, progress.Sections)
+		id := strings.TrimSuffix(path, filepath.Ext(path))
+		switch id {
+		case "sources", "study/grammar-rules/README", "videos/README":
+			continue
+		}
+		_, sections, err := readDocument(filepath.Join(t.Library.Dir, filepath.FromSlash(path)))
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		for i, markdown := range sections {
+			section := planSection(id, i+1, markdown, progress.Sections)
 			plan.Sections = append(plan.Sections, section)
 			if section.Status == "mastered" {
 				plan.Mastered++
@@ -164,11 +172,11 @@ func (t *CitizenshipTracker) read() (*citizenshipProgressFile, error) {
 	return progress, nil
 }
 
-func planSection(lesson *CitizenshipLesson, records []CitizenshipSectionProgress) CitizenshipPlanSection {
-	title := strings.SplitN(lesson.Markdown, "\n", 2)[0]
-	section := CitizenshipPlanSection{MaterialID: lesson.MaterialID, Index: lesson.Index, Title: strings.TrimLeft(title, "# "), Status: "unseen"}
+func planSection(id string, index int, markdown string, records []CitizenshipSectionProgress) CitizenshipPlanSection {
+	title := strings.SplitN(markdown, "\n", 2)[0]
+	section := CitizenshipPlanSection{MaterialID: id, Index: index, Title: strings.TrimLeft(title, "# "), Status: "unseen"}
 	for _, record := range records {
-		if record.MaterialID == lesson.MaterialID && record.Index == lesson.Index && record.ContentHash == citizenshipHash(lesson.Markdown) {
+		if record.MaterialID == id && record.Index == index && record.ContentHash == citizenshipHash(markdown) {
 			section.Status, section.Note = record.Status, record.Note
 		}
 	}

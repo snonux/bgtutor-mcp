@@ -271,3 +271,24 @@ func TestCitizenshipVideoSubtitles(t *testing.T) {
 		}
 	}
 }
+
+func TestAmbiguousMaterial(t *testing.T) {
+	for _, other := range []string{"guide.srt", "practice/test-01.json"} {
+		t.Run(other, func(t *testing.T) {
+			lib := citizenshipFixture(t)
+			if err := os.WriteFile(filepath.Join(lib.Dir, other), []byte("1\n00:00:00,000 --> 00:00:01,000\nCaption"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := lib.Catalog(); err == nil || !strings.Contains(err.Error(), other) || !strings.Contains(err.Error(), ".md") {
+				t.Errorf("ambiguous catalog: %v", err)
+			}
+			if other == "guide.srt" {
+				if _, err := lib.Lesson("guide", 1); err == nil {
+					t.Error("ambiguous lesson served")
+				}
+			} else if _, err := lib.Exam("practice/test-01"); err == nil {
+				t.Error("ambiguous exam served")
+			}
+		})
+	}
+}
