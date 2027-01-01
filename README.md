@@ -41,6 +41,13 @@ Press **Use** to save your choice. On Linux, press **?** for shortcuts and
   <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="30%" alt="Sample chat with Cedar">
 </p>
 
+[Linux keyboard guide](bgtutor-linux/README.md#keyboard)
+
+<p>
+  <img src="bgtutor-linux/screenshots/chat.png" width="48%" alt="BG Tutor on Linux">
+  <img src="bgtutor-linux/screenshots/help.png" width="48%" alt="Linux keyboard help filtered to voice commands">
+</p>
+
 ## Source
 
 | Directory | Contents |

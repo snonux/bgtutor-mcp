@@ -183,8 +183,11 @@ library at `/data`. The k3s deployment lives in snonux/conf under `f3s/bgtutor`.
 
 ## 3. Connect a voice AI
 
+The [Android and Linux clients](../bgtutor-flutter/) use the f3s citizenship
+endpoint. For another voice client, expose the server over HTTPS.
+
 Both Claude (custom connector) and ChatGPT (developer mode connector) need a
-public HTTPS URL ending in `/mcp`. The plan is to run `bgtutor serve` with a
+public HTTPS URL ending in `/mcp`. Run `bgtutor serve` with a
 token behind an HTTPS tunnel or reverse proxy. A tunnel reaches the server via
 localhost with a public `Host` header; that works when a token is set.
 
@@ -192,11 +195,11 @@ localhost with a public `Host` header; that works when a token is set.
 
 The Dockerfile pins the Go 1.27.4 builder and the Debian 13 distroless nonroot
 runtime by digest.
-Build the race-test target before publishing an image:
+From the repository root, build the race-test target before publishing an image.
 
 ```sh
 podman build --target test -t bgtutor-runtime-tests .
-podman build --target runtime -t bgtutor:<new-immutable-build-tag> .
+podman build --target runtime -t bgtutor:0.31.1 .
 ```
 
 The test target requires only the two checked-in sample-episode JSON fixtures;

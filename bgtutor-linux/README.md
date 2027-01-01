@@ -17,12 +17,18 @@ flutter build linux --release --no-tree-shake-icons
 Keep the entire bundle together. **Connect with foostore** reads your two
 credentials when you connect. Manually entered keys last for this session.
 
+## Sample chat
+
+![Voice trial with live Bulgarian replies](screenshots/chat.png)
+
 ## Keyboard
 
 Press **?** or use the keyboard button for help. Type **/** and a few letters
 in order, such as `hndfr` for hands-free. Enter keeps the filter and returns
 to navigation. Esc clears the filter, then closes help. In text fields,
 letters are ordinary input. Press Esc to return to shortcuts.
+
+![Fuzzy help filtered to voice shortcuts](screenshots/help.png)
 
 | Screen | Keys |
 | --- | --- |
