@@ -52,10 +52,11 @@ messages. Your transcript stays on screen. The new voice answers when you
 next speak or type. Restart hands-free listening if you want to use it.
 
 [OpenAI recommends Marin and Cedar](https://developers.openai.com/api/docs/guides/realtime-conversations).
-The default is Marin with [Realtime 2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
-You can compare [Realtime 2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)
-on the same question. Its uncached audio input and output cost 3.2 times as
-much per token. **Check API models** lists the Realtime aliases visible to your
+New profiles use Marin with [Realtime 2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1).
+Your saved voice and model survive updates. To reduce costs, select
+[Realtime 2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+Full 2.1 costs 3.2 times as much per uncached audio input or output token.
+**Check API models** lists the Realtime aliases visible to your
 key, including specialized models. A listing alone does not establish Bulgarian
 pronunciation quality or compatibility with this app.
 

@@ -1,3 +1,4 @@
+import 'package:bg_tutor/speech.dart';
 import 'package:bg_tutor/usage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,7 +24,7 @@ void main() {
         'text_tokens': 50,
         'reasoning_tokens': 10,
       },
-    });
+    }, model: SpeechModel.mini);
     expect(cost, closeTo((30 + 3 + 1000 + 30 + 4000 + 120) / 1000000, 1e-10));
     expect(estimate({'type': 'duration', 'seconds': 30}), closeTo(.0085, 1e-9));
   });
@@ -51,9 +52,9 @@ void main() {
       expect(next.budget, 10);
       expect(next.renewal, 11);
       expect(next.total(today).tokens, 40);
-      expect(next.total(today).usd, closeTo(.008542, 1e-9));
+      expect(next.total(today).usd, closeTo(.00886, 1e-9));
       next.configure(null, 1);
-      expect(next.total(today).usd, closeTo(.025542, 1e-9));
+      expect(next.total(today).usd, closeTo(.02586, 1e-9));
       next.record(null, at: today);
       expect(next.total(today).partial, true);
       expect(next.total(DateTime(2027, 2, 1)).partial, false);

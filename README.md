@@ -5,7 +5,7 @@ review grammar, or take a mock exam. The tutor speaks Bulgarian unless you
 request English. Follow the captions, ask for a hint or interrupt by speaking
 in hands-free mode.
 
-[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.2) ·
+[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.3) ·
 [Add Paul's F-Droid repository](https://fdroid.link/#https://snonux.github.io/fdroid/repo?fingerprint=04B05FB0565543E058372B867B3D3A699D9D668388CE670478EDD4116D736DF7) ·
 [Linux setup](bgtutor-linux/) · [Voice and privacy guide](bgtutor-flutter/)
 
@@ -29,6 +29,9 @@ The app asks before making changes to your learning record.
    after the opening reply. Headphones help prevent echo.
 
 ## Try a voice
+
+New installations use Marin with Realtime 2.1. You can choose 2.1 mini for
+lower costs. Updates preserve a saved voice and model.
 
 Select **Change voice** or press `v` at sign-in, in the library or during a lesson.
 On Linux the button shows the current voice in the top bar. Press **BG** or **EN** next to

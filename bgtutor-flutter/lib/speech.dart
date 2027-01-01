@@ -22,7 +22,8 @@ enum Speaker {
 }
 
 class Speech {
-  const Speech({this.speaker = Speaker.marin, this.model = SpeechModel.mini});
+  static const defaultModel = SpeechModel.full;
+  const Speech({this.speaker = Speaker.marin, this.model = defaultModel});
   final Speaker speaker;
   final SpeechModel model;
 }

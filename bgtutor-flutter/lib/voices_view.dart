@@ -335,7 +335,7 @@ class _VoicesState extends State<Voices> {
     Text(
       model == SpeechModel.mini
           ? 'Realtime 2.1 mini · Lower cost. Used for the offline clips.'
-          : 'Realtime 2.1 · Higher cost. Audio costs 3.2× as much. Try it in a test chat.',
+          : 'Realtime 2.1 · Default. Uncached audio costs 3.2× as much as mini.',
     ),
     Align(
       alignment: Alignment.centerLeft,

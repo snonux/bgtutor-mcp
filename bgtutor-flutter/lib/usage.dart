@@ -21,7 +21,7 @@ String date(DateTime time) => time.toIso8601String().substring(0, 10);
 
 // USD per million tokens for the Realtime 2.1 models. Reasoning tokens are
 // already included in text output. Whisper bills by duration separately.
-double estimate(Json data, {SpeechModel model = SpeechModel.mini}) {
+double estimate(Json data, {SpeechModel model = Speech.defaultModel}) {
   if (data['type'] == 'duration') return (data['seconds'] as num) * .017 / 60;
   final input = data['input_token_details'] as Json;
   final cached = input['cached_tokens_details'] as Json? ?? {};
@@ -86,7 +86,7 @@ class Usage extends ChangeNotifier {
   void record(
     Json? data, {
     DateTime? at,
-    SpeechModel model = SpeechModel.mini,
+    SpeechModel model = Speech.defaultModel,
   }) {
     final now = at ?? DateTime.now();
     final today = _days.putIfAbsent(

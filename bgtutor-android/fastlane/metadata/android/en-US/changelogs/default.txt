@@ -1,1 +1,1 @@
-Change the tutor’s voice or model during a lesson. Your recent conversation carries over. With a keyboard, hold Space to interrupt and stream your question, then release to send. Touch controls still let you tap to record and tap again to send.
+New installations use full Realtime 2.1 by default. Your saved voice and model stay selected after an update. Open Change voice to switch to 2.1 or choose 2.1 mini for lower costs. Hold Space on an attached keyboard to interrupt and talk, then release to send.

@@ -109,7 +109,23 @@ void main() {
     expect(find.byType(Voices), findsOneWidget);
   });
 
-  testWidgets('Choose a voice with vi keys and retain after reload', (
+  test(
+    'A fresh profile uses full Realtime 2.1 for voice and estimates',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      await loadSpeech();
+      expect(preferredSpeech.value.model.id, 'gpt-realtime-2.1');
+      expect(
+        estimate({
+          'input_token_details': {'audio_tokens': 100},
+          'output_token_details': {'audio_tokens': 100},
+        }),
+        closeTo(.0096, 1e-10),
+      );
+    },
+  );
+
+  testWidgets('Choose Cedar and mini with vi keys and retain after reload', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -128,7 +144,7 @@ void main() {
     preferredSpeech.value = const Speech();
     await loadSpeech();
     expect(preferredSpeech.value.speaker, Speaker.cedar);
-    expect(preferredSpeech.value.model, SpeechModel.full);
+    expect(preferredSpeech.value.model, SpeechModel.mini);
   });
 
   testWidgets(
