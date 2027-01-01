@@ -1,18 +1,20 @@
 # Keep the context to source, module files and the two checked-in test fixtures.
 # Learner data, assets, credentials and build artifacts remain excluded.
 *
-!go.mod
-!go.sum
-!cmd/
-!cmd/**
-!internal/
-!internal/**
+!bgtutor-mcp/
+bgtutor-mcp/*
+!bgtutor-mcp/go.mod
+!bgtutor-mcp/go.sum
+!bgtutor-mcp/cmd/
+!bgtutor-mcp/cmd/**
+!bgtutor-mcp/internal/
+!bgtutor-mcp/internal/**
 
-!data/
-data/*
-!data/episodes/
-data/episodes/*
-!data/episodes/001-cooking-basics/
-data/episodes/001-cooking-basics/*
-!data/episodes/001-cooking-basics/meta.json
-!data/episodes/001-cooking-basics/paragraphs.json
+!bgtutor-mcp/data/
+bgtutor-mcp/data/*
+!bgtutor-mcp/data/episodes/
+bgtutor-mcp/data/episodes/*
+!bgtutor-mcp/data/episodes/001-cooking-basics/
+bgtutor-mcp/data/episodes/001-cooking-basics/*
+!bgtutor-mcp/data/episodes/001-cooking-basics/meta.json
+!bgtutor-mcp/data/episodes/001-cooking-basics/paragraphs.json

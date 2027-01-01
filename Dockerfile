@@ -1,15 +1,15 @@
 # Container image for the bgtutor MCP server.
 # Build from the repository root (the context must include go.mod):
-#   docker build -t bgtutor:0.31.0 .
+#   docker build -t bgtutor:0.31.1 .
 #
 # Only `bgtutor serve` runs in the container. Episodes are prepared offline by
 # a coding agent following PREPARE.md and copied into the mounted data
 # directory.
 FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 WORKDIR /src
-COPY go.mod go.sum ./
+COPY bgtutor-mcp/go.mod bgtutor-mcp/go.sum ./
 RUN go mod download
-COPY . .
+COPY bgtutor-mcp/ .
 # The server has no cgo dependencies, so a static binary works on a minimal
 # base image.
 RUN GOMAXPROCS=2 CGO_ENABLED=0 go build -p 2 -trimpath -ldflags="-s -w" -o /out/bgtutor ./cmd/bgtutor

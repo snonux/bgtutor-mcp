@@ -1,0 +1,493 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import 'tutor.dart';
+import 'conversation.dart';
+import 'usage.dart';
+import 'usage_view.dart';
+
+const pine = Color(0xff075b50),
+    ink = Color(0xff132f30),
+    paper = Color(0xfff7f6f0);
+const accent = Color(0xfff8b25b);
+const eyebrow = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w700,
+  letterSpacing: 1.6,
+);
+final tutorProvider = Provider<Tutor>(
+  (ref) => throw StateError('Connect first'),
+);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await usage.load();
+  runApp(const ProviderScope(child: TutorApp()));
+}
+
+class TutorApp extends StatelessWidget {
+  const TutorApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'BG Tutor',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: pine)
+          .copyWith(primary: pine, surface: paper, onSurface: ink),
+      scaffoldBackgroundColor: paper,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    ),
+    home: const Connect(),
+  );
+}
+
+class Connect extends StatefulWidget {
+  const Connect({super.key});
+  @override
+  State<Connect> createState() => _ConnectState();
+}
+
+class _ConnectState extends State<Connect> {
+  final token = TextEditingController(), key = TextEditingController();
+  static const storage = FlutterSecureStorage();
+  static const entry = 'bg-tutor-access';
+  bool busy = false, remember = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isAndroid) _restore();
+  }
+
+  Future<void> _restore() async {
+    try {
+      final data = await storage.read(key: entry);
+      if (data != null && mounted && token.text.isEmpty && key.text.isEmpty) {
+        final values = jsonDecode(data);
+        token.text = values[0];
+        key.text = values[1];
+        setState(() => remember = true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error = 'Saved credentials unavailable. Enter them again.',
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    token.dispose();
+    key.dispose();
+    super.dispose();
+  }
+
+  Future<void> connect({bool vault = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final client = http.Client();
+    try {
+      final access = vault
+          ? await Access.vault()
+          : Access(token.text.trim(), key.text.trim());
+      if (access.token.isEmpty || access.key.isEmpty) {
+        throw const Problem('Enter both keys to begin.');
+      }
+      final tutor = Tutor(access, client);
+      final items = await tutor.chapters();
+      if (!mounted) return;
+      if (Platform.isAndroid) {
+        if (remember) {
+          await storage.write(
+            key: entry,
+            value: jsonEncode([access.token, access.key]),
+          );
+        } else {
+          await storage.delete(key: entry);
+        }
+      }
+      if (!mounted) return;
+      if (!remember) {
+        token.clear();
+        key.clear();
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProviderScope(
+            overrides: [tutorProvider.overrideWithValue(tutor)],
+            child: Library(items),
+          ),
+        ),
+      );
+    } on Problem catch (e) {
+      error = e.message;
+    } on ProcessException {
+      error = 'Foostore unavailable. Enter the keys below.';
+    } catch (_) {
+      error = 'Could not connect. Check f3s availability and your connection.';
+    } finally {
+      client.close();
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const BannerArt(
+                  title: 'Здравей!',
+                  subtitle: 'BG TUTOR    /    BULGARIAN',
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Connect to your tutor',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                const Text(Tutor.host, style: TextStyle(color: pine)),
+                const SizedBox(height: 20),
+                ...credentials(),
+                if (busy) const LinearProgressIndicator(),
+                if (error != null)
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                const Text(
+                  'AI voice uses OpenAI credits. Lessons, tool results and your turns go to OpenAI. You approve each change to your f3s data.',
+                  style: TextStyle(fontSize: 13, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  List<Widget> credentials() => [
+    if (Platform.isLinux) ...[
+      FilledButton.icon(
+        onPressed: busy ? null : () => connect(vault: true),
+        icon: const Icon(Icons.lock_outline),
+        label: const Text('Connect with foostore'),
+      ),
+      const SizedBox(height: 16),
+      const Text('OR ENTER KEYS', style: eyebrow),
+      const SizedBox(height: 12),
+    ],
+    field('f3s bearer token', token),
+    const SizedBox(height: 12),
+    field('OpenAI API key', key),
+    if (Platform.isAndroid)
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: const Text('Remember on this device'),
+        value: remember,
+        onChanged: busy ? null : (v) => setState(() => remember = v!),
+      ),
+    const SizedBox(height: 14),
+    FilledButton.tonal(
+      onPressed: busy ? null : connect,
+      child: const Text('Browse lessons'),
+    ),
+  ];
+
+  Widget field(String label, TextEditingController controller) => TextField(
+    enabled: !busy,
+    controller: controller,
+    obscureText: true,
+    autocorrect: false,
+    enableSuggestions: false,
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: const Icon(Icons.key_outlined),
+    ),
+  );
+}
+
+class BannerArt extends StatelessWidget {
+  const BannerArt({required this.title, required this.subtitle, super.key});
+  final String title, subtitle;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: ColoredBox(
+      color: pine,
+      child: CustomPaint(
+        painter: _Hills(),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 84, 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                subtitle,
+                style: eyebrow.copyWith(color: const Color(0xffbeebd5)),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Hills extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.drawCircle(Offset(w - 46, h - 50), 23, Paint()..color = accent);
+    for (final (shift, color) in [(0.0, 0xff298977), (25.0, 0xff0a443f)]) {
+      final path = Path()
+        ..moveTo(w * .18, h)
+        ..lineTo(w - 128, h - 34 + shift)
+        ..lineTo(w - 96, h - 22 + shift)
+        ..lineTo(w - 64, h - 45 + shift)
+        ..lineTo(w - 20, h - 23 + shift)
+        ..lineTo(w, h - 36 + shift)
+        ..lineTo(w, h)
+        ..close();
+      canvas.drawPath(path, Paint()..color = Color(color));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Hills oldDelegate) => false;
+}
+
+class Library extends ConsumerStatefulWidget {
+  const Library(this.items, {super.key});
+  final List<Chapter> items;
+  @override
+  ConsumerState<Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends ConsumerState<Library> {
+  late List<Chapter> items = widget.items;
+  String search = '';
+  Tutor get tutor => ref.read(tutorProvider);
+
+  Future<void> open(Chapter c) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => Conversation(tutor, c)));
+    if (!mounted) return;
+    try {
+      final fresh = await tutor.plan();
+      if (mounted) setState(() => items = fresh);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not refresh progress. Reconnect to retry.'),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final review = items.where((c) => c.review).firstOrNull;
+    final first =
+        review ?? items.firstWhere((c) => c.grammar, orElse: () => items.first);
+    final chapters = items
+        .where(
+          (c) => '${c.title} ${c.label} ${c.id}'.toLowerCase().contains(search),
+        )
+        .toList();
+    chapters.sort((a, b) {
+      final group = (a.grammar ? 0 : 1).compareTo(b.grammar ? 0 : 1);
+      if (group != 0) return group;
+      return a.id == b.id ? a.index.compareTo(b.index) : a.id.compareTo(b.id);
+    });
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('BG Tutor'),
+        actions: [
+          Text(
+            'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
+            style: const TextStyle(fontSize: 13, color: pine),
+          ),
+          const SizedBox(width: 16),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+            itemCount: chapters.length + 1,
+            itemBuilder: (_, index) {
+              if (index > 0) return tile(chapters[index - 1]);
+              return overview(first, review != null, chapters.isEmpty);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget overview(Chapter first, bool resume, bool empty) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const UsageButton(),
+      BannerArt(
+        title: first.title,
+        subtitle: !resume ? 'FIRST LESSON' : 'SAVED REVIEW',
+      ),
+      if (first.note.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(first.note, style: const TextStyle(height: 1.45)),
+        ),
+      const SizedBox(height: 14),
+      FilledButton.icon(
+        onPressed: () => open(first),
+        icon: const Icon(Icons.graphic_eq),
+        label: Text(!resume ? 'Start voice lesson' : 'Resume voice lesson'),
+      ),
+      const SizedBox(height: 10),
+      activities(),
+      const SizedBox(height: 16),
+      TextField(
+        onChanged: (value) =>
+            setState(() => search = value.toLowerCase().trim()),
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search),
+          hintText: 'Search ${items.length} study sections',
+        ),
+      ),
+      const SizedBox(height: 10),
+      if (empty) const Text('No matching lessons.'),
+    ],
+  );
+
+  Widget activities() => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      action(
+        Icons.menu_book,
+        'Words',
+        'Start a vocabulary drill using get_vocabulary_drill.',
+      ),
+      action(
+        Icons.history_edu,
+        'Mistakes',
+        'Start a mistake quiz using get_mistake_quiz.',
+      ),
+      ActionChip(
+        avatar: const Icon(Icons.assignment_outlined),
+        label: const Text('Exams'),
+        onPressed: exams,
+      ),
+      if (items.any((c) => c.id == 'study/interview'))
+        ActionChip(
+          avatar: const Icon(Icons.forum_outlined),
+          label: const Text('Interview'),
+          onPressed: () =>
+              open(items.firstWhere((c) => c.id == 'study/interview')),
+        ),
+    ],
+  );
+
+  Widget action(IconData icon, String name, String prompt) => ActionChip(
+    avatar: Icon(icon),
+    label: Text(name),
+    onPressed: () => open(Chapter.activity(name, name, prompt)),
+  );
+
+  Future<void> exams() async {
+    final choice = await showModalBottomSheet<Chapter>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final test in tutor.tests)
+              ListTile(
+                title: Text(test['title']),
+                subtitle: Text(test['test_id']),
+                onTap: () => Navigator.pop(
+                  ctx,
+                  Chapter.activity(
+                    test['title'],
+                    test['test_id'],
+                    'Use test_id ${test["test_id"]}. Ask whether to practise one question at a time with feedback or take a full timed mock. Use get_citizenship_question or get_citizenship_exam accordingly.',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice != null && mounted) await open(choice);
+  }
+
+  Widget tile(Chapter c) => Card(
+    margin: const EdgeInsets.only(bottom: 7),
+    elevation: 0,
+    color: Colors.white,
+    child: ListTile(
+      onTap: () => open(c),
+      minTileHeight: 68,
+      leading: CircleAvatar(
+        backgroundColor: const Color(0xffdff2e8),
+        foregroundColor: pine,
+        child: c.grammar ? Text(c.number) : const Icon(Icons.article_outlined),
+      ),
+      title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: Icon(
+        c.review ? Icons.bookmark : Icons.chevron_right,
+        color: pine,
+      ),
+    ),
+  );
+}

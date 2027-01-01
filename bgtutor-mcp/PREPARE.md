@@ -37,7 +37,7 @@ Ask the person for anything missing that you can't infer:
    vocabulary you have already explained so notes don't repeat.
 3. If there is an audio file, copy it into the folder as `audio.<ext>` and set
    `source.audio_file` in meta.json.
-4. Run `go run ./cmd/bgtutor validate <id>` from the repository root and fix
+4. Run `go run ./cmd/bgtutor validate <id>` from the `bgtutor-mcp/` subdirectory and fix
    every problem it lists.
 5. Re-read your translations once as a native Bulgarian speaker would. Fix
    anything that sounds translated rather than spoken.

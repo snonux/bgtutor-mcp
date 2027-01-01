@@ -1,0 +1,115 @@
+# BG Tutor
+
+A personal Flutter client for the f3s citizenship server. Android and Linux share
+the same Dart code. The app fetches the real study plan, lessons and exams over
+MCP and opens one OpenAI Realtime session per conversation.
+
+The tutor speaks Bulgarian by default, including hints and vocabulary drills.
+Ask “Explain this in English” for one explanation or “Speak English from now
+on” to switch for the rest of the lesson. Say “Продължи на български” to
+switch back. The BG/EN control only sets speech recognition.
+
+## Try it
+
+1. Start f3s. Launch the Linux bundle's `bg_tutor` or install the APK.
+2. On Linux choose **Connect with foostore**. It reads the Password fields
+   of `Infra/bgtutor-mcp` and `Infra/bgtutor-openai-api-key.txt` at runtime.
+   Alternatively, on either platform, enter those two values in that order.
+   Paste the raw token without a Bearer prefix. **Browse lessons** checks f3s.
+   The first voice session checks the OpenAI key.
+3. Pick **Resume voice lesson**, a study section, an interview, an exam,
+   vocabulary practice or mistake review. The featured review is the first
+   section marked for review in the plan. Search matches titles and material IDs.
+4. Type a reply or tap the mic, speak and tap **Send recording**. Input audio
+   streams to OpenAI while recording. The cross discards the buffered turn
+   before submission. The app submits automatically after 45 seconds. Switch
+   **BG** to **EN** before speaking English. The model hears the audio directly,
+   so the separate speech recognition caption can differ from what it heard.
+5. The conversation shows your words, the tutor's words and MCP activity.
+   Playback begins after the response is assembled. Captions follow the
+   player clock on first play and replay. Word timings are estimates based on
+   audio chunks, transcript fragments and pauses. Stop shows the remaining
+   text in manual mode. Back closes the session.
+6. Ask the tutor to save a word or bookmark the lesson for review. Review the
+   proposed change and choose **Allow once** or **Skip**. Only approved changes
+   reach the server. Leaving a lesson does not automatically save a transcript
+   or mark it mastered. For a full mock, use your own 60-minute timer.
+
+## Hands-free conversation
+
+After the first reply choose **Hands-free conversation** and **Start listening**.
+Wear headphones so speaker echo does not trigger a turn. Speak any time during
+playback to cut the answer short. The app tells Realtime where you interrupted,
+keeps the start of your question and sends it after about a second of silence.
+The microphone stays active, including during playback, and audio streams to
+OpenAI while listening or speaking. The app pauses forwarding while waiting for
+a reply. A spoken turn has a 45-second limit. After five quiet minutes the
+app stops listening. Tap **Stop hands-free** to return to typing or manual voice.
+
+On Android allow microphone and notification access. You can lock the screen
+and stop hands-free mode from the notification. Unlock to approve any changes
+to f3s. Leaving the lesson ends the session.
+
+## API usage
+
+Tap **Monthly API** on either platform to see estimated spending and Realtime
+tokens since tracking began on this device. Enter an optional USD budget and
+reset day to see the estimate remaining. Reset happens at local midnight on that
+day, or the last day of a shorter month. The app keeps daily totals locally
+across sessions and API keys. Reinstalling or clearing storage resets them.
+
+The estimate uses [Realtime token prices](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
+including cached input and intermediate tool rounds, plus
+[transcription duration](https://developers.openai.com/api/docs/models/gpt-realtime-whisper).
+Pricing changes, missing events and usage outside this device can affect the
+difference from your bill. The budget does not cap spending. Check
+[OpenAI billing](https://platform.openai.com/settings/organization/billing/overview)
+for the account balance and actual grant expiration.
+
+## Data and scope
+
+This prototype targets the stateless Streamable HTTP endpoint
+`https://bgtutor-mcp.f3s.buetow.org/mcp` in citizenship mode. It initializes,
+discovers paginated tools and forwards their JSON schemas to the voice model.
+The app executes calls locally against f3s. Read-only calls run automatically.
+All others, including grading a full exam, prompt before execution.
+The model sees tool results, including selected study and learner data.
+The model may make mistakes. Check any proposed save carefully.
+
+The app contacts OpenAI directly for AI speech, transcription and reasoning.
+This uses billable API credits. It never bundles the keys. Use it only on a
+trusted personal device with your own API key. Android can remember both
+values using Flutter Secure Storage. To forget them, uncheck the box and
+connect successfully again or clear app storage. Linux reads foostore on
+demand and temporarily stores the latest tutor WAV in a private directory
+until the lesson closes. An abrupt exit may leave that audio in temporary storage.
+See the [Android](../bgtutor-android/) and [Linux](../bgtutor-linux/) build guides.
+
+## Build and verify
+
+Use Flutter 3.47.5 with Dart 3.13.4, Android SDK 36 and JDK 17. Linux needs
+Flutter's GTK build dependencies, libsecret, GStreamer with app/audio development
+files and WAV playback, and PulseAudio or PipeWire with parecord and pactl.
+Run these commands from this directory.
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+```
+
+The following checks need the Go toolchain and the adjacent bgtutor-assets
+checkout for the disposable server, or foostore and live f3s for remote checks.
+Only the optional voice check uses OpenAI credits. Its argument must be a short
+raw mono 24 kHz signed 16-bit little-endian PCM file.
+
+```sh
+dart tool/all_tools.dart
+dart tool/all_tools.dart --live
+dart tool/check.dart
+dart tool/check.dart /path/to/short-sample.pcm
+```
+
+The disposable test uses a new data directory and symlinks only the prepared
+citizenship-test folder. The live check exercises the ten read-only tools.
+The voice check refuses write calls.

@@ -8,9 +8,9 @@ server makes no LLM API calls.
 
 ```bash
 go build -o bgtutor ./cmd/bgtutor
-./bgtutor validate --mode citizenship --data-dir ../bgtutor-assets
-./bgtutor serve --mode citizenship --data-dir ../bgtutor-assets
-# Or set BGTUTOR_MODE=citizenship and BGTUTOR_DATA_DIR=../bgtutor-assets.
+./bgtutor validate --mode citizenship --data-dir ../../bgtutor-assets
+./bgtutor serve --mode citizenship --data-dir ../../bgtutor-assets
+# Or set BGTUTOR_MODE=citizenship and BGTUTOR_DATA_DIR=../../bgtutor-assets.
 ```
 
 Connect the voice AI to `/mcp`, then ask it to start citizenship preparation.

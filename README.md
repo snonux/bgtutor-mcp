@@ -1,204 +1,44 @@
-# bgtutor-mcp: Bulgarian Tutor
+# BG Tutor
 
-![bgtutor. Real podcasts. Real Bulgarian. Two robots with no chill. A learner says "Здравей!", the LLM robot shouts "ЗДРАВЕЙ!!!" and the MCP robot says "Greeting received."](docs/images/banner.svg)
+Learn Bulgarian by speaking with a tutor. Practise a citizenship interview,
+review grammar, or take a mock exam. The tutor speaks Bulgarian unless you
+request English. Follow the captions, ask for a hint or interrupt by speaking
+in hands-free mode.
 
-[![Go 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)](go.mod)
-[![MCP server](https://img.shields.io/badge/MCP-Streamable_HTTP-ff9b54)](#2-run-the-mcp-server)
-[![License: MIT](https://img.shields.io/badge/License-MIT-4c9f58)](LICENSE)
+[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.1.0) ·
+[Add Paul's F-Droid repository](https://fdroid.link/#https://snonux.github.io/fdroid/repo?fingerprint=04B05FB0565543E058372B867B3D3A699D9D668388CE670478EDD4116D736DF7) ·
+[Linux setup](bgtutor-linux/) · [Voice and privacy guide](bgtutor-flutter/)
 
-A standalone MCP server that turns English podcasts into voice-guided
-Bulgarian listening lessons: a voice AI (Claude or ChatGPT voice mode) pulls
-prepared podcast content from this MCP server paragraph by paragraph,
-translates it into Bulgarian live, reads it aloud, and teaches grammar and
-vocabulary along the way.
+<p>
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="30%" alt="Bulgarian lesson and live captions">
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="30%" alt="Grammar lessons in the study library">
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="30%" alt="Starting hands-free conversation">
+</p>
 
-[Meet the robots](#meet-the-robots) ·
-[Build](#build) ·
-[Prepare an episode](#1-prepare-an-episode) ·
-[Run the server](#2-run-the-mcp-server) ·
-[Citizenship mode](#citizenship-mode) ·
-[Podcast tools](#podcast-tools) ·
-[Container](#container-image)
+## Get started
 
-## Meet the robots
+The voice apps require a personal token for the private f3s citizenship server
+and an OpenAI API key with credits or billing enabled. Voice, typed answers
+and lesson context go to OpenAI. The monthly API estimate covers this device.
+The app asks before making changes to your learning record.
 
-![Who does what: a coding agent turns a transcript into the library in data/episodes. Emcee, the MCP server, hands out paragraphs and files your words. Elly, the voice AI, reads, translates, explains, asks and hints. You listen, think and answer.](docs/images/how-it-works.svg)
+1. Install **BG Tutor** from the [F-Droid repository](https://github.com/snonux/fdroid#add-it-to-your-phone)
+   or build the Linux client.
+2. Enter both credentials or use foostore on Linux. Pick **Browse lessons**.
+3. Choose a lesson. Type, use the microphone, or enable **Hands-free conversation**
+   after the opening reply. Headphones help prevent echo.
 
-- **Elly** is the LLM. She talks, translates and teaches, and would gladly
-  invent an entire podcast if nobody stopped her.
-- **Emcee** is this MCP server. He is a filing cabinet on wheels. He hands Elly
-  the real paragraphs, remembers your words and has never been excited.
-- **You** are the human. You do the learning, which neither robot can do for you.
+## Source
 
-![Comic 1, Elly has an idea. Learner: "Teach me Bulgarian from a podcast!" Elly: "Easy! I'll just make one up." Emcee rolls in with a page: "Or use the real one. Paragraph 1 of 9." Elly: "...or that." Elly reads: "Всяка българска баба прави баница." Learner: "I got баба and баница!" Elly: "Then you are 80% fluent!" Emcee: "Paragraph 2 of 9."](docs/images/comic-1-real-podcast.svg)
+| Directory | Contents |
+| --- | --- |
+| [bgtutor-mcp](bgtutor-mcp/) | Go MCP server, [podcast preparation](bgtutor-mcp/PREPARE.md), [citizenship guide](bgtutor-mcp/CITIZENSHIP.md) and server build instructions |
+| [bgtutor-linux](bgtutor-linux/) | Native Linux Flutter runner and desktop build |
+| [bgtutor-android](bgtutor-android/) | Android Flutter runner, background voice service, signing and store listing |
+| [bgtutor-flutter](bgtutor-flutter/) | Shared interface, Realtime audio, MCP tools and integration tests |
 
-*Всяка българска баба прави баница: every Bulgarian grandmother makes banitsa.*
+Run Go commands inside `bgtutor-mcp/` and Flutter commands in the relevant
+Flutter directory. Build the server container from the repository root.
+Server releases use `vX.Y.Z` and Android releases use `android-vX.Y.Z`.
 
-### Elly learns to wait
-
-The server tells the voice AI to ask one short question, leave time to think, and
-give one small hint at a time before the full answer. It is harder than it looks.
-
-![Comic 2, The longest silence in the world. Elly: "How do you say grandmother?" Learner: "Ummm..." Some time later Elly holds her mouth shut while Emcee holds a sign: "Let the human think". Elly: "Tiny hint. It starts with ба..." Learner: "...and ends with ба?" Elly: "БРАВО!!!" Emcee: "She was 3 seconds from exploding."](docs/images/comic-2-time-to-think.svg)
-
-### Emcee never forgets
-
-Saved words come back in spaced-repetition drills: missed words the same day,
-recalled words after 1, 3, 7, 14, 30 and then 60 days.
-
-![Comic 3, The word that came back. Learner: "What's печиво?" Elly: "Pastry! Shall I save it?" Next lesson, Elly: "And pastry is...?" Learner: "I forgot." Emcee: "I did not." Learner: "Торта?" Emcee: "Missed. It comes back today." Much later the learner, eating banitsa, shouts "ПЕЧИВО!" Emcee: "Recalled. See you in 60 days."](docs/images/comic-3-the-word-returns.svg)
-
-*Торта is cake. Close, but Emcee does not do close.*
-
-Citizenship preparation is also available: [the teaching plan and MCP workflow](CITIZENSHIP.md)
-cover live grammar classes, drills, interview rehearsal and mock exams.
-
-## Build
-
-```bash
-go build -o bgtutor ./cmd/bgtutor
-go test -race ./...
-```
-
-The Go module is `git.buetow.org/bgtutor-mcp`. Run these commands from
-the repository root. Go Task provides `task`, `task test`, and `task validate`
-shortcuts; use `go-task` instead of `task` where that name runs Taskwarrior.
-
-## 1. Prepare an episode
-
-Episodes are prepared by a coding agent, not by an API call: Claude Code,
-Codex, or a Claude cloud session reads [PREPARE.md](PREPARE.md), splits the
-transcript into paragraphs, translates them and writes the teaching notes
-itself. In Claude Code the `bgtutor-prepare` skill loads that guide; other
-harnesses find it through `AGENTS.md`. For example:
-
-> Prepare a bgtutor episode from transcripts/morning-news.txt, level B1.
-
-The agent writes the folder as a draft, then:
-
-```bash
-./bgtutor validate 002-morning-news   # lists every problem with the folder
-./bgtutor publish 002-morning-news    # marks a valid draft as ready to serve
-```
-
-The folder format is in [FORMAT.md](FORMAT.md). A small test episode ships in
-`data/episodes/001-cooking-basics` (source transcript in
-`examples/`). Real episodes live in
-[snonux/bgtutor-assets](https://github.com/snonux/bgtutor-assets) under
-`episodes/`, not in this repository, because their transcripts come from
-third-party podcasts.
-
-## 2. Run the MCP server
-
-```bash
-./bgtutor serve                       # http://127.0.0.1:8080/mcp, no auth, local only
-BGTUTOR_TOKEN=$(openssl rand -hex 32) ./bgtutor serve --addr 127.0.0.1:8080
-```
-
-| Setting | Flag / env | Default |
-|---|---|---|
-| Library directory | `--data-dir` / `BGTUTOR_DATA_DIR` | `data` |
-| Tutor mode | `--mode` / `BGTUTOR_MODE` | `podcast`; use `citizenship` for exam preparation |
-| Listen address | `--addr` / `BGTUTOR_ADDR` | `127.0.0.1:8080` |
-| Bearer token | `BGTUTOR_TOKEN` | none; required for non-localhost addresses |
-
-With a token set, every `/mcp` request needs `Authorization: Bearer <token>`
-or `?token=<token>` on the URL (for connector UIs that only take a URL).
-`/healthz` is always open. Cross-origin browser requests to `/mcp` are rejected
-with 403, with or without a token.
-
-Transport is Streamable HTTP in stateless mode: the voice AI passes the content
-id and index on every call. Vocabulary, mistakes and citizenship learning progress
-are persisted; the server keeps no active lesson or exam session.
-
-### Citizenship mode
-
-```bash
-./bgtutor validate --mode citizenship --data-dir ../bgtutor-assets
-./bgtutor serve --mode citizenship --data-dir ../bgtutor-assets
-```
-
-![Comic 4, The mock exam. Emcee: "20 questions. 60 minutes." Learner: "No pressure." Elly: "Psst..." Emcee: "No hints in a mock, Elly." Learner: "My answer is B!" Emcee: "Cyrillic Б? Or В, which looks like B?" Learner: "Any points for confusion?" Elly: "I'd give you one!" Emcee: "No."](docs/images/comic-4-mock-exam.svg)
-
-The connected AI follows live-class instructions: ask, listen, explain, practise
-and review, one question at a time. The server exposes the full coverage plan,
-individual study sections, questions, practice feedback, complete mock papers
-and grading. The assets include 36 grammar chapters, interview rehearsal,
-three original practice tests and three official samples. See
-[CITIZENSHIP.md](CITIZENSHIP.md) for the tools and content format.
-
-### Podcast tools
-
-| Tool | Input | Returns |
-|---|---|---|
-| `list_episodes` | none | Episodes with title, topic, difficulty, speakers, paragraph count, `ready` (and why not) |
-| `get_paragraph` | `episode_id`, `index` (1-based) | One paragraph: `english` (primary), `bulgarian_reference` (fallback, with a note saying so), grammar and vocabulary notes, background, speaker, `position` ("3 of 9"), `is_last`, `next_index` |
-| `read_episode` | `episode_id`, optional `start_index`, `language` (bulgarian, english, both) | About a minute of whole paragraphs to read aloud without a lesson: speaker names and text, no notes, plus `is_last` and `next_index` |
-| `save_vocabulary` | `term`, optional `kind` (word, phrase, rule), `translation`, `note`, `episode_id`, `paragraph_index` | The saved item; saving the same term again bumps `times_saved` |
-| `delete_vocabulary` | `term`, optional `kind` | The removed items and how many; matches the term case-insensitively, under every kind unless `kind` is given |
-| `list_vocabulary` | optional `query`, `kind`, `episode_id`, `limit` | Saved items, newest first |
-| `get_vocabulary_drill` | optional `limit`, `include_not_due` | Saved items due for practice, longest overdue first, with `due_count` and `next_due_at` |
-| `record_vocabulary_review` | `term`, `result` (recalled, hinted, missed), optional `kind` | The item with its next due time |
-| `log_mistake` | `said`, `correct`, `meaning`, optional `category` (grammar, word_choice, word_order, pronunciation, other), `rule` | The logged mistake; making it again bumps `times_made` and makes it due |
-| `get_mistake_quiz` | optional `limit`, `include_not_due` | Logged mistakes due for practice, longest overdue first, with `due_count` and `next_due_at` |
-| `record_mistake_review` | `id`, `result` (recalled, hinted, missed) | The mistake with its next due time |
-| `list_mistakes` | optional `query`, `category`, `limit` | Logged mistakes, most recent first |
-| `delete_mistake` | `id` | The removed mistake, e.g. one that speech recognition misheard |
-
-The AI logs mistakes by itself during a lesson and offers a quiz on them at the
-start of a later session. Citizenship mode has the same vocabulary and mistake
-tools and shares both files.
-
-Errors (unknown episode, index out of range, episode not prepared) come back
-as tool errors with a message the AI can read out, e.g. "Valid indexes are 1
-to 9". The session instructions for the voice AI are sent on initialize; see
-`Instructions` in `internal/bgtutor/mcpserver/server.go`. They end with
-rules shared with citizenship mode (`coaching.go`): short turns, time to think,
-small hints before the full answer, logging mistakes and quizzing on them,
-offering to save new words, and drills. How long a silence lasts before the AI
-speaks again is set by the voice app, not by this server.
-
-The vocabulary notebook is `<data-dir>/vocabulary/saved.json` and the mistake log
-is `<data-dir>/vocabulary/mistakes.json`. Citizenship progress is
-`<data-dir>/citizenship-progress/saved.json`. All are personal learner data and should be git-ignored.
-
-The server logs every HTTP request to stderr, including health checks and
-rejected requests. Each access log has the method, path, status, duration, and
-response size. Query strings, headers, and bodies are omitted so tokens and
-lesson content do not appear in the logs.
-
-## Container image
-
-```bash
-docker build -t bgtutor:0.31.0 .   # from the repo root
-docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.31.0
-```
-
-Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
-lessons; the same volume stores vocabulary, mistakes and progress.
-
-The image runs only `bgtutor serve` (static binary on distroless), with the
-library at `/data`. The k3s deployment lives in snonux/conf under `f3s/bgtutor`.
-
-## 3. Connect a voice AI (not done yet)
-
-Both Claude (custom connector) and ChatGPT (developer mode connector) need a
-public HTTPS URL ending in `/mcp`. The plan is to run `bgtutor serve` with a
-token behind an HTTPS tunnel or reverse proxy. A tunnel reaches the server via
-localhost with a public `Host` header; that works when a token is set.
-
-## Container runtime builds
-
-The Dockerfile pins the Go 1.27.4 builder and the Debian 13 distroless nonroot
-runtime by digest.
-Build the race-test target before publishing an image:
-
-```sh
-podman build --target test -t bgtutor-runtime-tests .
-podman build --target runtime -t bgtutor:<new-immutable-build-tag> .
-```
-
-The test target requires only the two checked-in sample-episode JSON fixtures;
-.dockerignore keeps learner notebooks, prepared libraries and credentials out
-of the build context. A runtime image's nonroot default does not override an
-orchestrator's explicit securityContext; verify the deployed UID separately.
+[MIT license](LICENSE)

@@ -1,0 +1,367 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import 'main.dart' show pine, ink, eyebrow;
+import 'session.dart';
+import 'usage_view.dart';
+import 'tutor.dart';
+
+class Conversation extends StatefulWidget {
+  const Conversation(this.tutor, this.chapter, {super.key});
+  final Tutor tutor;
+  final Chapter chapter;
+  @override
+  State<Conversation> createState() => _ConversationState();
+}
+
+class _ConversationState extends State<Conversation>
+    with WidgetsBindingObserver {
+  final session = Session();
+  final scroll = ScrollController();
+  final input = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    session.addListener(_changed);
+    session.start(widget.tutor, widget.chapter, _approve);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      session.background(true);
+    } else if (state == AppLifecycleState.resumed) {
+      session.background(false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    session.dispose();
+    scroll.dispose();
+    input.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    final follow = !scroll.hasClients || scroll.position.extentAfter < 90;
+    setState(() {});
+    if (follow) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+      });
+    }
+  }
+
+  Future<bool> _approve(String name, Json arguments) async {
+    if (!mounted) return false;
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Update your f3s data?'),
+            scrollable: true,
+            content: SelectableText(
+              '$name\n\n${const JsonEncoder.withIndent("  ").convert(arguments)}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Skip'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Allow once'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  void _send() {
+    if (session.phase != Phase.ready) return;
+    session.send(input.text);
+    input.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Scaffold(appBar: header(), body: conversation());
+
+  PreferredSizeWidget header() => AppBar(
+    title: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'F3S   /   ${widget.chapter.label.toUpperCase()}',
+          style: eyebrow.copyWith(color: pine),
+        ),
+        Text(
+          widget.chapter.title,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        ),
+      ],
+    ),
+    actions: [
+      Tooltip(
+        message: 'Speech recognition language',
+        child: TextButton.icon(
+          onPressed: session.phase == Phase.ready
+              ? session.toggleLanguage
+              : null,
+          icon: const Icon(Icons.translate, size: 18),
+          label: Text(session.language.toUpperCase()),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Replay last reply',
+        onPressed: session.canReplay ? session.play : null,
+        icon: const Icon(Icons.replay),
+      ),
+      const SizedBox(width: 8),
+    ],
+  );
+
+  Widget conversation() => SafeArea(
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 740),
+        child: Column(
+          children: [
+            const UsageButton(),
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+                children: [
+                  for (final line in session.transcript.lines) Bubble(line),
+                ],
+              ),
+            ),
+            if (session.error != null)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  session.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (session.phase == Phase.ended)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Back to lessons'),
+                ),
+              )
+            else
+              _controls(),
+          ],
+        ),
+      ),
+    ),
+  );
+  Widget _controls() {
+    final phase = session.phase;
+    final ready = phase == Phase.ready, recording = phase == Phase.listening;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      child: Column(
+        children: [
+          if (recording)
+            LinearProgressIndicator(
+              value: session.level,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(4),
+            )
+          else if (phase == Phase.thinking || phase == Phase.connecting)
+            const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          Text(
+            switch (phase) {
+              Phase.connecting => 'Opening the f3s lesson…',
+              Phase.thinking => session.activeTool ?? 'Preparing a reply…',
+              Phase.listening when session.handsFree =>
+                session.speechDetected
+                    ? 'Hearing you • pause to send'
+                    : 'Listening • speak when ready',
+              Phase.listening =>
+                'Listening in ${session.language == 'bg' ? 'Bulgarian' : 'English'} • 45s limit',
+              Phase.speaking when session.handsFree =>
+                'Speaking • talk to interrupt',
+              Phase.speaking => 'AI tutor speaking',
+              Phase.ready => 'Your turn • tap to speak or type',
+              _ => 'One moment…',
+            },
+            style: const TextStyle(
+              fontSize: 14,
+              color: pine,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (session.handsFree)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (phase == Phase.speaking)
+                  IconButton(
+                    onPressed: session.silence,
+                    tooltip: 'Stop audio',
+                    icon: const Icon(Icons.skip_next),
+                  ),
+                FilledButton.icon(
+                  onPressed: session.stopHandsFree,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: const Text('Stop hands-free'),
+                ),
+              ],
+            )
+          else if (recording)
+            recordButtons()
+          else if (phase == Phase.speaking)
+            FilledButton.icon(
+              onPressed: session.silence,
+              icon: const Icon(Icons.stop),
+              label: const Text('Stop audio'),
+            )
+          else
+            compose(ready),
+          if (ready)
+            TextButton.icon(
+              onPressed: _handsFree,
+              icon: const Icon(Icons.headphones),
+              label: const Text('Hands-free conversation'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handsFree() async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hands-free conversation'),
+        content: const Text(
+          'The microphone streams to OpenAI while you or the tutor speak, even with the screen locked on Android. Speak to interrupt and pause to send. Use headphones to avoid echo. API charges apply. Listening stops after five quiet minutes or when you leave this lesson.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Start listening'),
+          ),
+        ],
+      ),
+    );
+    if (agreed == true && mounted) await session.startHandsFree();
+  }
+
+  Widget recordButtons() => Row(
+    children: [
+      IconButton(
+        tooltip: 'Discard turn',
+        onPressed: () => session.finish(cancel: true),
+        icon: const Icon(Icons.close),
+      ),
+      Expanded(
+        child: FilledButton.icon(
+          onPressed: session.finish,
+          icon: const Icon(Icons.send),
+          label: const Text('Send recording'),
+        ),
+      ),
+    ],
+  );
+  Widget compose(bool ready) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          controller: input,
+          onSubmitted: (_) => _send(),
+          enabled: ready,
+          decoration: InputDecoration(
+            hintText: 'Type a reply',
+            suffixIcon: IconButton(
+              tooltip: 'Send',
+              onPressed: ready ? _send : null,
+              icon: const Icon(Icons.arrow_upward),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      IconButton.filled(
+        onPressed: ready ? session.listen : null,
+        tooltip: 'Speak',
+        iconSize: 28,
+        padding: const EdgeInsets.all(15),
+        icon: const Icon(Icons.mic_none),
+      ),
+    ],
+  );
+}
+
+class Bubble extends StatelessWidget {
+  const Bubble(this.line, {super.key});
+  final Line line;
+  @override
+  Widget build(BuildContext context) {
+    if (line.tool) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          line.text,
+          style: const TextStyle(color: pine, fontSize: 13),
+        ),
+      );
+    }
+    final tutor = line.tutor;
+    final visible = line.visible;
+    if (tutor && visible.isEmpty) return const SizedBox.shrink();
+    return Align(
+      alignment: tutor ? Alignment.centerLeft : Alignment.centerRight,
+      child: Container(
+        margin: EdgeInsets.only(
+          bottom: 16,
+          left: tutor ? 0 : 32,
+          right: tutor ? 32 : 0,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: tutor ? Colors.white : pine,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tutor ? 'AI TUTOR' : 'YOU',
+              style: eyebrow.copyWith(
+                color: tutor ? pine : const Color(0xffbeebd5),
+              ),
+            ),
+            const SizedBox(height: 5),
+            SelectableText(
+              visible.isEmpty ? 'Transcribing…' : visible,
+              style: TextStyle(
+                fontSize: 19,
+                height: 1.45,
+                color: tutor ? ink : Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,5 @@
+Learn Bulgarian through spoken lessons, conversation and mock citizenship exams. Follow the tutor’s words as they play, see a transcript of your answers and replay the last reply. Type, use push-to-talk or turn on hands-free conversation with headphones.
+
+Browse grammar exercises, practise interviews and review vocabulary. You decide whether to save changes to your study record.
+
+This personal client requires access to the private f3s BG Tutor MCP server and a separate OpenAI API key with paid usage or credits. Audio, typed input and lesson context go to OpenAI. Hands-free mode also listens during playback and with the screen locked. Monthly spending estimates cover this device only.

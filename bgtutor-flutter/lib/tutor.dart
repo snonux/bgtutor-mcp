@@ -1,0 +1,210 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+typedef Json = Map<String, dynamic>;
+
+class Problem implements Exception {
+  const Problem(this.message);
+  final String message;
+}
+
+class Access {
+  const Access(this.token, this.key);
+  final String token, key;
+
+  static Future<Access> vault() async {
+    Future<String> read(String name) async {
+      final result = await Process.run('foostore', [
+        'read',
+        '--backend',
+        'keepass',
+        '--exact',
+        '--raw',
+        '--non-interactive',
+        '--field',
+        'Password',
+        '--',
+        'Infra/$name',
+      ]);
+      final value = (result.stdout as String).trim();
+      if (result.exitCode != 0 || value.isEmpty) {
+        throw const Problem(
+          'Could not read the two Infra entries from foostore.',
+        );
+      }
+      return value;
+    }
+
+    return Access(
+      await read('bgtutor-mcp'),
+      await read('bgtutor-openai-api-key.txt'),
+    );
+  }
+}
+
+class Chapter {
+  Chapter.activity(this.title, this.id, this.note) : review = false, index = 0;
+  bool get activity => index == 0;
+  bool get grammar => id.startsWith('study/grammar-rules/');
+  Chapter(Json data)
+    : id = data['material_id'],
+      index = data['index'],
+      title = data['title'],
+      review = data['status'] == 'review',
+      note = data['note'] ?? '';
+  final String id, title, note;
+  final int index;
+  final bool review;
+  String get number => id.split('/').last.split('-').first;
+  String get label => activity
+      ? 'Practice'
+      : id == 'study/interview'
+      ? 'Interview'
+      : grammar
+      ? 'Grammar $number'
+      : 'Study · $index';
+}
+
+class Tutor {
+  Tutor(this.access, this.client) : endpoint = Uri.https(host, '/mcp');
+  Tutor.localTest(this.client, int port)
+    : access = const Access('', ''),
+      endpoint = Uri.http('127.0.0.1:$port', '/mcp');
+  final Uri endpoint;
+  final tools = <String, Json>{};
+  String instructions = '';
+  String protocol = '';
+  List<Json> tests = [];
+  Iterable<Json> get functions => tools.values.map(
+    (t) => <String, dynamic>{
+      'type': 'function',
+      'name': t['name'],
+      'description': t['description'],
+      'parameters': t['inputSchema'],
+    },
+  );
+  bool readOnly(String name) =>
+      tools[name]?['annotations']?['readOnlyHint'] == true;
+
+  final Access access;
+  final http.Client client;
+  static const host = 'bgtutor-mcp.f3s.buetow.org';
+  int _id = 0;
+  String version = '';
+
+  Future<Json> _call(
+    String method,
+    Json params, {
+    bool notification = false,
+  }) async {
+    final id = ++_id;
+    final req = http.Request('POST', endpoint)
+      ..followRedirects = false
+      ..headers.addAll({
+        if (access.token.isNotEmpty) 'Authorization': 'Bearer ${access.token}',
+        'Content-Type': 'application/json',
+        if (protocol.isNotEmpty) 'MCP-Protocol-Version': protocol,
+        'Accept': 'application/json, text/event-stream',
+      })
+      ..bodyBytes = utf8.encode(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          if (!notification) 'id': id,
+          'method': method,
+          'params': params,
+        }),
+      );
+    final res = await client
+        .send(req)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 18));
+    if (notification && res.statusCode == 202) return {};
+    if (res.statusCode == 401) {
+      throw const Problem('Check your f3s bearer token.');
+    }
+    if (res.statusCode != 200) {
+      throw Problem('f3s returned HTTP ${res.statusCode}.');
+    }
+    return decode(utf8.decode(res.bodyBytes), id);
+  }
+
+  // This stateless server can return a single result as JSON or as an SSE event.
+  static Json decode(String body, int id) {
+    for (final line
+        in body.trimLeft().startsWith('{')
+            ? [body]
+            : const LineSplitter()
+                  .convert(body)
+                  .where((l) => l.startsWith('data:'))
+                  .map((l) => l.substring(5))) {
+      final message = jsonDecode(line) as Json;
+      if (message['id'] != id) continue;
+      final result = message['result'];
+      if (result is Json && result['isError'] != true) return result;
+      break;
+    }
+    throw const Problem('The tutor could not complete that request.');
+  }
+
+  Future<Json> tool(String name, [Json arguments = const {}]) async {
+    if (!tools.containsKey(name)) throw const Problem('Unknown MCP tool.');
+    final result = await _call('tools/call', {
+      'name': name,
+      'arguments': arguments,
+    });
+    return result['structuredContent'] as Json;
+  }
+
+  Future<List<Chapter>> chapters() async {
+    final hello = await _call('initialize', {
+      'protocolVersion': '2025-03-26',
+      'clientInfo': {'name': 'bg-tutor', 'version': '0.1.0'},
+      'capabilities': {},
+    });
+    final info = hello['serverInfo'];
+    if (info['name'] != 'bulgarian-citizenship-tutor') {
+      throw const Problem('Expected the citizenship tutor.');
+    }
+    version = info['version'];
+    instructions = hello['instructions'];
+    protocol = hello['protocolVersion'];
+    await _call('notifications/initialized', {}, notification: true);
+    String? cursor;
+    do {
+      final result = await _call('tools/list', {"cursor": ?cursor});
+      for (final entry in (result['tools'] as List).cast<Json>()) {
+        tools[entry['name']] = entry;
+      }
+      cursor = result['nextCursor'];
+    } while (cursor != null && cursor.isNotEmpty);
+    final catalog = await tool('list_citizenship_materials');
+    tests = (catalog['tests'] as List)
+        .cast<Json>()
+        .where((t) => t['ready'] == true)
+        .toList();
+    return plan();
+  }
+
+  Future<List<Chapter>> plan() async {
+    final plan = await tool('get_citizenship_plan');
+    final sections = (plan['sections'] as List)
+        .cast<Json>()
+        .map(Chapter.new)
+        .toList();
+    if (sections.isEmpty) throw const Problem('No lessons available.');
+
+    return sections;
+  }
+
+  Future<String> lesson(Chapter c) async {
+    if (c.activity) return c.note;
+    final result = await tool('get_citizenship_lesson', {
+      'material_id': c.id,
+      'index': c.index,
+    });
+    return 'Selected material_id: ${c.id}, index: ${c.index}. Review note: ${c.note}\n${result["markdown"]}';
+  }
+}

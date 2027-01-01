@@ -3,7 +3,7 @@ name: bgtutor-prepare
 description: Prepare a Bulgarian Podcast Tutor (bgtutor) episode from an English podcast transcript - split into paragraphs, translate to Bulgarian, write grammar and vocabulary notes, validate and publish. Use when asked to prepare, add or convert a podcast episode or transcript for bgtutor.
 ---
 
-Follow `PREPARE.md` in this repository step by step. It is the single
+Work from the `bgtutor-mcp/` subdirectory. Follow `PREPARE.md` in this repository step by step. It is the single
 source of truth for the procedure and the content rules; `FORMAT.md`
 defines the file format, and `data/episodes/001-cooking-basics/` is a
 finished example.
