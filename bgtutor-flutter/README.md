@@ -37,13 +37,19 @@ switch back. The BG/EN control only sets speech recognition.
 
 ## Voices and models
 
-Select **Voice** at sign-in or in the library. Each voice has **BG** and
+Select **Change voice** at sign-in or in the library. Each voice has **BG** and
 **EN** buttons. These play short AI-generated WAV clips bundled with the app.
 They were recorded using Realtime 2.1 mini and require no network or credit.
 Select **Test chat** to try the highlighted voice with the chosen model.
 This opens a billable OpenAI session with no f3s tools, token or lesson data.
 Go back to compare another voice. **Use** remembers the choice on this device
-for new conversations. Leave the current lesson before changing voices.
+for new conversations.
+
+During a lesson or test chat, choose **Change voice** or press `v`. Opening
+the picker stops playback and hands-free listening. After a change, the app
+opens a new Realtime connection with the lesson and up to 24 recent visible
+messages. Your transcript stays on screen. The new voice answers when you
+next speak or type. Restart hands-free listening if you want to use it.
 
 [OpenAI recommends Marin and Cedar](https://developers.openai.com/api/docs/guides/realtime-conversations).
 The default is Marin with [Realtime 2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
@@ -55,9 +61,13 @@ pronunciation quality or compatibility with this app.
 
 ## Interrupt and talk
 
-In manual mode, tap **Interrupt & talk** or press Space on a keyboard to
-stop the tutor and start recording. Press Space again to send, or `x` to
-discard. Use the stop icon or `s` to stop without starting a recording.
+In manual mode, **hold Space** to interrupt the tutor and stream your
+microphone audio to OpenAI. Release Space to finish the turn and request
+a response. Pauses while holding Space are fine. The app ends a turn after
+45 seconds. Press `x` to discard the current recording.
+
+On touchscreens, tap **Interrupt & talk**, then **Send recording** when done.
+The `m` key also toggles recording. Use the stop icon or `s` to stop playback.
 Text fields keep normal spaces. Press Esc to leave a text field.
 
 ## Hands-free conversation

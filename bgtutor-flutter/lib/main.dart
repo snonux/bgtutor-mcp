@@ -177,7 +177,17 @@ class _ConnectState extends State<Connect> {
       },
     },
     child: Scaffold(
-      appBar: Platform.isLinux ? AppBar(actions: const [HelpButton()]) : null,
+      appBar: Platform.isLinux
+          ? AppBar(
+              title: const Text('BG Tutor'),
+              actions: [
+                VoiceButton(
+                  busy ? null : () => showVoices(context, key.text.trim()),
+                ),
+                const HelpButton(),
+              ],
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -200,8 +210,13 @@ class _ConnectState extends State<Connect> {
                   const Text(Tutor.host, style: TextStyle(color: pine)),
                   const SizedBox(height: 20),
                   ...credentials(),
-                  if (!busy)
-                    VoiceButton(() => showVoices(context, key.text.trim())),
+                  if (!busy && !Platform.isLinux)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: VoiceButton(
+                        () => showVoices(context, key.text.trim()),
+                      ),
+                    ),
                   if (busy) const LinearProgressIndicator(),
                   if (error != null)
                     Text(
@@ -429,10 +444,16 @@ class _LibraryState extends ConsumerState<Library> {
         appBar: AppBar(
           title: const Text('BG Tutor'),
           actions: [
-            Text(
-              'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
-              style: const TextStyle(fontSize: 13, color: pine),
-            ),
+            if (MediaQuery.sizeOf(context).width > 880)
+              Padding(
+                padding: const EdgeInsets.only(right: 18),
+                child: Text(
+                  'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
+                  style: const TextStyle(fontSize: 13, color: pine),
+                ),
+              ),
+            if (Platform.isLinux)
+              VoiceButton(() => showVoices(context, tutor.access.key)),
             const HelpButton(),
             const SizedBox(width: 8),
           ],
@@ -459,9 +480,14 @@ class _LibraryState extends ConsumerState<Library> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Wrap(
-        alignment: WrapAlignment.spaceBetween,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
         children: [
-          VoiceButton(() => showVoices(context, tutor.access.key)),
+          if (!Platform.isLinux)
+            VoiceButton(() => showVoices(context, tutor.access.key)),
+          if (!Platform.isLinux)
+            Text('f3s v${tutor.version} · ${tutor.tools.length} tools'),
           const UsageButton(),
         ],
       ),

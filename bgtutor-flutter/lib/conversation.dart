@@ -7,6 +7,7 @@ import 'main.dart' show pine, ink, eyebrow;
 import 'session.dart';
 import 'speech.dart';
 import 'usage_view.dart';
+import 'voices_view.dart';
 import 'keys.dart';
 import 'tutor.dart';
 
@@ -109,6 +110,26 @@ class _ConversationState extends State<Conversation>
         false;
   }
 
+  bool get canChange =>
+      session.phase == Phase.ready ||
+      session.phase == Phase.speaking ||
+      (session.phase == Phase.listening && session.handsFree);
+
+  Future<void> chooseVoice() async {
+    if (session.handsFree) await session.stopHandsFree();
+    if (session.phase == Phase.speaking) await session.silence();
+    if (!mounted || session.phase != Phase.ready) return;
+    final selected = await showVoices(
+      context,
+      widget.tutor.access.key,
+      current: session.speech,
+    );
+    if (mounted && selected != null) await session.changeVoice(selected);
+  }
+
+  Widget voiceButton() =>
+      VoiceButton(canChange ? chooseVoice : null, current: session.speech);
+
   void _send() {
     if (session.phase != Phase.ready) return;
     editor.unfocus();
@@ -117,31 +138,39 @@ class _ConversationState extends State<Conversation>
   }
 
   @override
-  Widget build(BuildContext context) => ViKeys({
-    ...scrollKeys(scroll),
-    Cmd.back: () => Navigator.pop(context),
-    Cmd.usage: () => showUsage(context),
-    if (session.phase == Phase.ready) ...{
-      Cmd.insert: editor.requestFocus,
-      Cmd.send: _send,
-      Cmd.language: session.toggleLanguage,
-      Cmd.mic: session.listen,
-      Cmd.hands: _handsFree,
-    },
-    if (session.canReplay) Cmd.replay: session.play,
-    if (session.handsFree) Cmd.hands: session.stopHandsFree,
-    if (session.phase == Phase.listening && !session.handsFree) ...{
-      Cmd.mic: session.finish,
-      Cmd.cancel: () => session.finish(cancel: true),
-    },
-    if (session.phase == Phase.speaking) ...{
-      Cmd.stop: session.silence,
-      if (session.handsFree)
-        Cmd.skip: session.silence
-      else
+  Widget build(BuildContext context) => ViKeys(
+    {
+      ...scrollKeys(scroll),
+      Cmd.back: () => Navigator.pop(context),
+      Cmd.usage: () => showUsage(context),
+      if (canChange) Cmd.voices: chooseVoice,
+      if (session.phase == Phase.ready) ...{
+        Cmd.insert: editor.requestFocus,
+        Cmd.send: _send,
+        Cmd.language: session.toggleLanguage,
         Cmd.mic: session.listen,
+        Cmd.hold: () => session.listen(held: true),
+        Cmd.hands: _handsFree,
+      },
+      if (session.canReplay) Cmd.replay: session.play,
+      if (session.handsFree) Cmd.hands: session.stopHandsFree,
+      if (session.phase == Phase.listening && !session.handsFree) ...{
+        Cmd.mic: session.finish,
+        Cmd.cancel: () => session.finish(cancel: true),
+      },
+      if (session.phase == Phase.speaking) ...{
+        Cmd.stop: session.silence,
+        if (session.handsFree)
+          Cmd.skip: session.silence
+        else ...{
+          Cmd.mic: session.listen,
+          Cmd.hold: () => session.listen(held: true),
+        },
+      },
     },
-  }, child: Scaffold(appBar: header(), body: conversation()));
+    releaseSpace: session.releaseSpace,
+    child: Scaffold(appBar: header(), body: conversation()),
+  );
 
   PreferredSizeWidget header() => AppBar(
     title: Column(
@@ -149,17 +178,21 @@ class _ConversationState extends State<Conversation>
       children: [
         Text(
           widget.practice
-              ? 'SAMPLE  /  ${widget.speech.model.label}'
+              ? 'SAMPLE  /  ${session.speech.model.label}'
               : 'F3S   /   ${widget.chapter.label.toUpperCase()}',
           style: eyebrow.copyWith(color: pine),
         ),
         Text(
-          widget.chapter.title,
+          widget.practice ? session.speech.speaker.label : widget.chapter.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ],
     ),
     actions: [
+      if (Platform.isLinux && MediaQuery.sizeOf(context).width >= 630)
+        voiceButton(),
       Tooltip(
         message: 'Speech recognition language',
         child: TextButton.icon(
@@ -186,7 +219,14 @@ class _ConversationState extends State<Conversation>
         constraints: const BoxConstraints(maxWidth: 740),
         child: Column(
           children: [
-            const UsageButton(),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                if (!Platform.isLinux || MediaQuery.sizeOf(context).width < 630)
+                  voiceButton(),
+                const UsageButton(),
+              ],
+            ),
             Expanded(
               child: ListView(
                 controller: scroll,
@@ -248,12 +288,16 @@ class _ConversationState extends State<Conversation>
                 session.speechDetected
                     ? 'Hearing you • pause to send'
                     : 'Listening • speak when ready',
+              Phase.listening when session.holdingSpace =>
+                'Recording • release Space to send',
               Phase.listening =>
                 'Listening in ${session.language == 'bg' ? 'Bulgarian' : 'English'} • 45s limit',
               Phase.speaking
                   when session.handsFree && session.allowInterruptions =>
                 'Speaking • talk to interrupt',
               Phase.speaking => 'AI tutor speaking',
+              Phase.ready when Platform.isLinux =>
+                'Your turn • hold Space to talk or type',
               Phase.ready => 'Your turn • tap to speak or type',
               _ => 'One moment…',
             },

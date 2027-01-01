@@ -100,7 +100,8 @@ class Session extends ChangeNotifier {
   final _speaker = AudioPlayer();
   final _mic = AudioRecorder();
   final _pcm = BytesBuilder(copy: false);
-  late final Voice _voice;
+  late Voice _voice;
+  Speech get speech => _voice.speech;
   late final Chapter _chapter;
   String language = 'bg';
 
@@ -267,6 +268,67 @@ class Session extends ChangeNotifier {
     }
   }
 
+  // Keep the old socket usable until the new voice and model are accepted.
+  Future<void> changeVoice(Speech selected) async {
+    if (phase != Phase.ready ||
+        (selected.speaker == speech.speaker &&
+            selected.model == speech.model)) {
+      return;
+    }
+    _phase(Phase.switching);
+    final ready = Completer<void>();
+    late final Voice next;
+    next = Voice(
+      (e) {
+        if (_voice == next) {
+          _event(e);
+        } else if (!ready.isCompleted) {
+          if (e['type'] == 'session.updated') ready.complete();
+          if (e['type'] == 'error' || e['type'] == 'disconnected') {
+            ready.completeError(StateError('Voice unavailable'));
+          }
+        }
+      },
+      _voice.tutor,
+      _voice.approve,
+      practice: _voice.practice,
+      speech: selected,
+      onUsage: (data) => usage.record(data, model: selected.model),
+    );
+    try {
+      await next.connect(_voice.lesson).timeout(const Duration(seconds: 15));
+      await ready.future.timeout(const Duration(seconds: 15));
+      if (phase == Phase.ended) {
+        next.close();
+        return;
+      }
+      _resumeWith(next);
+    } catch (_) {
+      next.close();
+      _phase(
+        Phase.ready,
+        'Could not change voice. The previous voice is still active.',
+      );
+    }
+  }
+
+  void _resumeWith(Voice next) {
+    final recent = transcript.lines.reversed
+        .where((line) => !line.tool && line.visible.isNotEmpty)
+        .take(24)
+        .toList()
+        .reversed;
+    next.restoreHistory([
+      for (final line in recent)
+        {'role': line.tutor ? 'assistant' : 'user', 'text': line.visible},
+    ]);
+    if (language != 'bg') next.language(language);
+    _voice.close();
+    _voice = next;
+    _last = null;
+    _phase(Phase.ready);
+  }
+
   void _deadline() {
     _timer?.cancel();
     _timer = Timer(
@@ -431,9 +493,18 @@ class Session extends ChangeNotifier {
     _voice.text(text);
   }
 
-  Future<void> listen() async {
+  bool holdingSpace = false;
+
+  void releaseSpace(bool cancel) {
+    if (!holdingSpace) return;
+    holdingSpace = false;
+    if (phase == Phase.listening) unawaited(finish(cancel: cancel));
+  }
+
+  Future<void> listen({bool held = false}) async {
     if (phase == Phase.speaking && !handsFree) _interrupt();
     if (phase != Phase.ready) return;
+    holdingSpace = held;
     _phase(Phase.switching);
     try {
       if (!await _mic.hasPermission()) {
@@ -443,7 +514,12 @@ class Session extends ChangeNotifier {
         );
         return;
       }
-      if (phase == Phase.switching) await _openMic(automatic: false);
+      if (phase != Phase.switching) return;
+      if (held && !holdingSpace) {
+        _phase(Phase.ready);
+        return;
+      }
+      await _openMic(automatic: false, held: held);
     } catch (_) {
       _phase(
         Phase.ready,
@@ -452,7 +528,7 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> _openMic({required bool automatic}) async {
+  Future<void> _openMic({required bool automatic, bool held = false}) async {
     final stream = await _mic.startStream(
       const RecordConfig(
         encoder: AudioEncoder.pcm16bits,
@@ -467,6 +543,7 @@ class Session extends ChangeNotifier {
     );
     if (phase != Phase.switching ||
         automatic != handsFree ||
+        (held && !holdingSpace) ||
         (_background && !handsFree)) {
       await _mic.cancel();
       _phase(Phase.ready);
@@ -531,6 +608,7 @@ class Session extends ChangeNotifier {
 
   Future<void> finish({bool cancel = false, bool detected = false}) async {
     if (phase != Phase.listening) return;
+    holdingSpace = false;
     _phase(Phase.switching);
     try {
       // In hands-free mode the same stream spans listening and playback.

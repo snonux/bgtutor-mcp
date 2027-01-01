@@ -30,34 +30,63 @@ Future<void> loadSpeech() async {
   }
 }
 
-void showVoices(BuildContext context, String key) {
-  Navigator.push(context, MaterialPageRoute(builder: (_) => Voices(key)));
-}
+Future<Speech?> showVoices(
+  BuildContext context,
+  String key, {
+  Speech? current,
+}) => Navigator.push<Speech>(
+  context,
+  MaterialPageRoute(builder: (_) => Voices(key, current: current)),
+);
 
 class VoiceButton extends StatelessWidget {
-  const VoiceButton(this.open, {super.key});
-  final VoidCallback open;
+  const VoiceButton(this.open, {this.current, super.key});
+  final VoidCallback? open;
+  final Speech? current;
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: preferredSpeech,
-    builder: (_, speech, _) => TextButton.icon(
-      onPressed: open,
-      icon: const Icon(Icons.record_voice_over_outlined, size: 18),
-      label: Text('Voice · ${speech.speaker.label}'),
-    ),
+    builder: (_, selected, _) {
+      final name = (current ?? selected).speaker.label;
+      return Tooltip(
+        message: 'Change voice and model (v)',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 236),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              backgroundColor: const Color(0xff075b50),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: open,
+            icon: const Icon(Icons.record_voice_over_outlined, size: 20),
+            label: Text(
+              'Change voice · $name',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
 class Voices extends StatefulWidget {
-  const Voices(this.apiKey, {super.key});
+  const Voices(this.apiKey, {this.current, super.key});
+  final Speech? current;
   final String apiKey;
   @override
   State<Voices> createState() => _VoicesState();
 }
 
 class _VoicesState extends State<Voices> {
-  final cursor = Selection()..index = preferredSpeech.value.speaker.index;
-  SpeechModel model = preferredSpeech.value.model;
+  late final initial = widget.current ?? preferredSpeech.value;
+  late final cursor = Selection()..index = initial.speaker.index;
+  late SpeechModel model = initial.model;
   Speaker get speaker => Speaker.values[cursor.index];
   Speech get choice => Speech(speaker: speaker, model: model);
   AudioPlayer? player;
@@ -131,7 +160,7 @@ class _VoicesState extends State<Voices> {
     } catch (_) {
       if (mounted) notice('Voice selected for this session only.');
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) Navigator.pop(context, selected);
   }
 
   Future<void> chat() async {
@@ -205,7 +234,7 @@ class _VoicesState extends State<Voices> {
     Cmd.back: () => Navigator.pop(context),
     Cmd.bg: () => sample(speaker, 'bg'),
     Cmd.en: () => sample(speaker, 'en'),
-    Cmd.chat: chat,
+    if (widget.current == null) Cmd.chat: chat,
     Cmd.switchModel: () => setState(
       () => model = model == SpeechModel.mini
           ? SpeechModel.full
@@ -220,7 +249,7 @@ class _VoicesState extends State<Voices> {
     shortcuts,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Tutor voice'),
+        title: const Text('Change voice'),
         actions: const [HelpButton()],
       ),
       body: SafeArea(
@@ -258,18 +287,21 @@ class _VoicesState extends State<Voices> {
                   child: Column(
                     children: [
                       Text(
-                        'Live chat uses API credits. No lesson data is shared.',
+                        widget.current == null
+                            ? 'Live chat uses API credits. No lesson data is shared.'
+                            : 'The new voice will answer your next turn. Recent dialogue carries over.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: chat,
-                              child: const Text('Test chat'),
+                          if (widget.current == null)
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: chat,
+                                child: const Text('Test chat'),
+                              ),
                             ),
-                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: FilledButton(

@@ -1,1 +1,1 @@
-Filter speaker echo while letting you speak over the tutor. Turn off Speak to interrupt in hands-free setup to mute input during playback. In manual mode tap Interrupt & talk or press Space to stop the tutor and record immediately. Android now supports the Linux keyboard shortcuts and searchable help.
+Change the tutor’s voice or model during a lesson. Your recent conversation carries over. With a keyboard, hold Space to interrupt and stream your question, then release to send. Touch controls still let you tap to record and tap again to send.

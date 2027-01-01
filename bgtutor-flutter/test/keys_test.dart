@@ -13,6 +13,42 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'Space streams once on hold and sends only on release after rebuild',
+    (tester) async {
+      final events = <String>[];
+      var active = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, update) => ViKeys(
+              {
+                if (!active)
+                  Cmd.hold: () {
+                    events.add('record');
+                    update(() => active = true);
+                  },
+              },
+              releaseSpace: (cancel) => events.add(cancel ? 'cancel' : 'send'),
+              child: const Scaffold(body: TextField()),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      expect(events, ['record']);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      expect(events, ['record', 'send']);
+      active = false;
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(events, ['record', 'send']);
+    },
+  );
+
   test('Practice excludes lesson data, credentials and tools', () {
     final tutor = Tutor(const Access('secret1', 'secret2'), http.Client())
       ..instructions = 'PRIVATE';
@@ -88,7 +124,7 @@ void main() {
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
     }
-    expect(find.text('Voice · Cedar'), findsOneWidget);
+    expect(find.text('Change voice · Cedar'), findsOneWidget);
     preferredSpeech.value = const Speech();
     await loadSpeech();
     expect(preferredSpeech.value.speaker, Speaker.cedar);

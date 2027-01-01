@@ -27,7 +27,7 @@ enum Cmd {
   exams('e', 'Library', 'Choose an exam'),
   interview('i', 'Library', 'Practise interview'),
   usage('u', 'Library and lesson', 'Monthly API usage and budget'),
-  voices('v', 'Library and connect', 'Select tutor voice or model'),
+  voices('v', 'General', 'Change voice or model'),
   bg('b', 'Voices', 'Play Bulgarian phrase'),
   en('e', 'Voices', 'Play English phrase'),
   chat('c', 'Voices', 'Try a live sample chat'),
@@ -37,7 +37,8 @@ enum Cmd {
   stopSample('Space s', 'Voices', 'Stop sample playback'),
   insert('i', 'Lesson', 'Type a reply, Enter to send'),
   send('Enter', 'Lesson', 'Send typed reply'),
-  mic('m Space', 'Lesson', 'Interrupt and record, or send recording'),
+  mic('m', 'Lesson', 'Interrupt and record, or send recording'),
+  hold('Space', 'Lesson', 'Hold to talk, release to send'),
   cancel('x', 'Lesson', 'Discard manual recording'),
   hands('f', 'Lesson', 'Start or stop hands-free conversation'),
   language('b', 'Lesson', 'Switch BG / EN recognition'),
@@ -83,7 +84,13 @@ Bindings scrollKeys(ScrollController controller) {
 }
 
 class ViKeys extends StatefulWidget {
-  const ViKeys(this.bindings, {required this.child, super.key});
+  const ViKeys(
+    this.bindings, {
+    required this.child,
+    this.releaseSpace,
+    super.key,
+  });
+  final void Function(bool cancel)? releaseSpace;
   final Bindings bindings;
   final Widget child;
   @override
@@ -92,6 +99,7 @@ class ViKeys extends StatefulWidget {
 
 class _ViKeysState extends State<ViKeys> {
   Duration? prefix;
+  void Function(bool)? _held;
 
   @override
   void initState() {
@@ -108,7 +116,19 @@ class _ViKeysState extends State<ViKeys> {
   KeyEventResult handle(KeyEvent e) {
     const skip = KeyEventResult.ignored;
     const done = KeyEventResult.handled;
-    if (e is KeyUpEvent || ModalRoute.of(context)?.isCurrent != true) {
+    // Pair release with the original key down even after the controls
+    // rebuild for the listening phase. Never treat auto-repeat as a send.
+    if (e.logicalKey == LogicalKeyboardKey.space && _held != null) {
+      if (e is KeyUpEvent) {
+        final release = _held!;
+        _held = null;
+        release(e.synthesized || ModalRoute.of(context)?.isCurrent != true);
+      }
+      return done;
+    }
+    if (e.synthesized ||
+        e is KeyUpEvent ||
+        ModalRoute.of(context)?.isCurrent != true) {
       return skip;
     }
     final kb = HardwareKeyboard.instance;
@@ -128,6 +148,11 @@ class _ViKeysState extends State<ViKeys> {
     if (key == '?' && e is KeyDownEvent) {
       if (!widget.bindings.containsKey(Cmd.find)) showKeys(context);
       return done;
+    }
+    if (key == 'Space' &&
+        e is KeyDownEvent &&
+        widget.bindings.containsKey(Cmd.hold)) {
+      _held = widget.releaseSpace;
     }
     return dispatch(key, e);
   }

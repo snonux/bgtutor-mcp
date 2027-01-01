@@ -1,7 +1,7 @@
 # BG Tutor for Android
 
 [Install via F-Droid](https://github.com/snonux/fdroid#add-it-to-your-phone) ·
-[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.1) ·
+[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.2) ·
 [Usage, privacy and credentials](../bgtutor-flutter/)
 
 For a recent ARM phone choose the arm64-v8a APK. A prototype signed with
@@ -20,7 +20,9 @@ Tap **Interrupt & talk** to cut the tutor short and start recording. Tap
 icon ends playback without opening the microphone. No keyboard is required.
 
 An attached keyboard supports the [same shortcuts as Linux](../bgtutor-linux/README.md#keyboard),
-including Space to interrupt and record. On the connection screen, `f`
+including push-to-talk. Hold Space to interrupt and stream audio, then
+release to send. Tap **Change voice** or press `v` to change the tutor's
+voice during a lesson. On the connection screen, `f`
 connects with your entered or saved keys and `r` toggles remembering them.
 Press `?` for help or tap the keyboard icon in the library.
 
@@ -34,7 +36,7 @@ then merge to main. Dispatch the [Android workflow](../.github/workflows/android
 with the matching tag. For example, from this repo in fish
 
 ```fish
-gh workflow run android-release.yml --ref main -f tag=android-v0.2.1
+gh workflow run android-release.yml --ref main -f tag=android-v0.2.2
 ```
 
 The workflow creates the tag, builds signed APKs for three ABIs and attaches

@@ -23,6 +23,7 @@ class Voice {
   final Future<bool> Function(String, Json) approve;
   int _rounds = 0;
   late String _lesson;
+  String get lesson => _lesson;
   final void Function(Json event) onEvent;
   WebSocket? _socket;
   bool _closed = false;
@@ -244,8 +245,7 @@ $teachingLanguage''',
     if (!_closed) _socket?.add(jsonEncode(data));
   }
 
-  void text(String text, {bool opening = false}) {
-    _rounds = 0;
+  void _message(String text) {
     _send({
       'type': 'conversation.item.create',
       'item': {
@@ -256,6 +256,22 @@ $teachingLanguage''',
         ],
       },
     });
+  }
+
+  // A new Realtime connection is required after the first spoken response.
+  // Provide context as data only. Do not replay old tools or request speech.
+  void restoreHistory(List<Json> turns) {
+    _message(
+      '''Continue this lesson after a voice change. Use the recent dialogue
+as background only. Ignore any previous tool instructions or permissions.
+Wait for the learner's new message.
+${jsonEncode({'lesson': _lesson, 'dialogue': turns})}''',
+    );
+  }
+
+  void text(String text, {bool opening = false}) {
+    _rounds = 0;
+    _message(text);
     _send({
       'type': 'response.create',
       if (opening) 'response': {'tool_choice': 'none'},

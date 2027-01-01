@@ -35,9 +35,9 @@ letters are ordinary input. Press Esc to return to shortcuts.
 | Connect | `f` foostore, `i` token, `a` API key, Enter connect, `q` quit |
 | Library and lists | `j` / `k` next or previous, `gg` / `G` first or last, Enter or `l` open, `h` / `q` back |
 | Library | `/` search, `x` clear, `r` resume, `w` words, `m` mistakes, `e` exams, `i` interview |
-| Connect or library | `v` voices and models |
+| Connect, library or lesson | `v` or **Change voice** to choose a voice and model |
 | Voices | `b` / `e` Bulgarian or English clip, Space stop, `c` test chat, `m` switch model, `a` check API, Enter save |
-| Lesson | `i` type, Enter send, Space interrupt and record or send, `s` stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
+| Lesson | `i` type, Enter send, hold Space to interrupt and stream, release to send, `m` toggle recording, `s` stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
 | Lesson and help | `j` / `k` scroll, `gg` / `G` top or bottom |
 | Hands-free | `t` toggle automatic interruptions in setup, Space skip during playback |
 | Confirmation | `y` approve, `n` decline |
