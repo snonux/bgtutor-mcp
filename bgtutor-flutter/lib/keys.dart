@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,20 +98,54 @@ class ViKeys extends StatefulWidget {
   State<ViKeys> createState() => _ViKeysState();
 }
 
-class _ViKeysState extends State<ViKeys> {
+class _ViKeysState extends State<ViKeys> with WidgetsBindingObserver {
   Duration? prefix;
   void Function(bool)? _held;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addEarlyKeyEventHandler(handle);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeEarlyKeyEventHandler(handle);
     super.dispose();
+  }
+
+  // A window switch may deliver the key up to a different application.
+  // Discard now so the 45 second limit cannot submit an abandoned turn.
+  void _cancelHold() {
+    final release = _held;
+    _held = null;
+    release?.call(true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _cancelHold();
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state == ViewFocusState.unfocused &&
+        event.viewId == View.of(context).viewId) {
+      _cancelHold();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == false && _held != null) {
+      // Changing the recording state rebuilds the parent conversation.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _cancelHold();
+      });
+    }
   }
 
   KeyEventResult handle(KeyEvent e) {

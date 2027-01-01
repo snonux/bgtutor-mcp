@@ -95,6 +95,23 @@ class Transcript {
   }
 }
 
+/// Track only the bytes forwarded to Realtime, without retaining recordings.
+class ManualTurn {
+  int _bytes = 0;
+  bool _signal = false;
+  void add(Uint8List pcm) {
+    _bytes += pcm.length;
+    // Only reject digital silence. A volume threshold would discard quiet voices.
+    _signal = _signal || pcm.any((byte) => byte != 0);
+  }
+
+  String? get problem {
+    if (_bytes < Voice.rate ~/ 2) return 'Recording too short. Try again.';
+    if (!_signal) return 'Recording was silent. Check your microphone.';
+    return null;
+  }
+}
+
 class Session extends ChangeNotifier {
   final transcript = Transcript();
   final _speaker = AudioPlayer();
@@ -197,7 +214,7 @@ class Session extends ChangeNotifier {
   Duration _elapsed = Duration.zero;
   Phase phase = Phase.connecting;
   String? error;
-  int _sent = 0;
+  ManualTurn _turn = ManualTurn();
   double level = 0;
   Uint8List? _last;
   bool get canReplay => _last != null && phase == Phase.ready;
@@ -549,7 +566,7 @@ class Session extends ChangeNotifier {
       _phase(Phase.ready);
       return;
     }
-    _sent = 0;
+    _turn = ManualTurn();
     speechDetected = false;
     if (automatic) _voice.detection(true);
     _phase(automatic ? Phase.ready : Phase.listening);
@@ -595,7 +612,7 @@ class Session extends ChangeNotifier {
     if (filtered.isEmpty) return;
     _voice.audio(filtered);
     if (phase == Phase.speaking) return;
-    _sent += bytes.length;
+    _turn.add(filtered);
     final samples = ByteData.sublistView(bytes);
     int peak = 0;
     for (int i = 0; i + 1 < bytes.length; i += 8) {
@@ -616,20 +633,23 @@ class Session extends ChangeNotifier {
       if (detected) _voice.discard();
       if (!detected && !cancel && _filter != null) {
         final tail = _filter!.flush();
-        if (tail.isNotEmpty) _voice.audio(tail);
+        if (tail.isNotEmpty) {
+          _voice.audio(tail);
+          _turn.add(tail);
+        }
       }
       _filter = null;
       if (!handsFree) await _closeMic();
       if (phase == Phase.ended) return;
-      if (cancel || (!detected && _sent < Voice.rate ~/ 2)) {
+      final problem = detected || cancel ? null : _turn.problem;
+      if (cancel || problem != null) {
         _voice.discard();
-        _phase(Phase.ready, cancel ? null : 'Recording too short. Try again.');
+        _phase(Phase.ready, problem);
         return;
       }
       if (!detected) transcript.spoken();
       _phase(Phase.thinking);
       _voice.commit(detected: detected);
-      _sent = 0;
     } catch (_) {
       _end('Could not finish recording.');
     }

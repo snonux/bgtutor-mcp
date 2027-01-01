@@ -49,6 +49,48 @@ void main() {
     },
   );
 
+  for (final modal in [false, true]) {
+    testWidgets(
+      'Cancel Space immediately on ${modal ? "dialog" : "focus loss"}',
+      (tester) async {
+        final events = <String>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ViKeys(
+              {Cmd.hold: () => events.add('start')},
+              releaseSpace: (cancel) => events.add(cancel ? 'cancel' : 'send'),
+              child: const Scaffold(),
+            ),
+          ),
+        );
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+        if (modal) {
+          showDialog<void>(
+            context: tester.element(find.byType(Scaffold)),
+            builder: (_) => const AlertDialog(title: Text('Pause')),
+          );
+        } else {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+        }
+        await tester.pumpAndSettle();
+        expect(events, ['start', 'cancel']);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+        if (modal) {
+          Navigator.pop(tester.element(find.byType(AlertDialog)));
+        } else {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        }
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        expect(events, ['start', 'cancel', 'start', 'send']);
+      },
+    );
+  }
+
   test('Practice excludes lesson data, credentials and tools', () {
     final tutor = Tutor(const Access('secret1', 'secret2'), http.Client())
       ..instructions = 'PRIVATE';

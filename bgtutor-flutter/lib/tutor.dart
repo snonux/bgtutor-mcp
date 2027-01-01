@@ -91,6 +91,9 @@ class Tutor {
 
   final Access access;
   final http.Client client;
+  // The standalone Dart checks also initialize MCP without a Flutter engine.
+  // The handshake test compares this version with all three manifests.
+  static const clientVersion = '0.2.3';
   static const host = 'bgtutor-mcp.f3s.buetow.org';
   int _id = 0;
   String version = '';
@@ -161,7 +164,7 @@ class Tutor {
   Future<List<Chapter>> chapters() async {
     final hello = await _call('initialize', {
       'protocolVersion': '2025-03-26',
-      'clientInfo': {'name': 'bg-tutor', 'version': '0.1.0'},
+      'clientInfo': {'name': 'bg-tutor', 'version': clientVersion},
       'capabilities': {},
     });
     final info = hello['serverInfo'];

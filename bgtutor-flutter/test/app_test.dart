@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bg_tutor/main.dart';
@@ -50,6 +51,18 @@ void main() {
         expect(request.followRedirects, isFalse);
         final rpc = jsonDecode(utf8.decode(request.bodyBytes));
         final params = rpc['params'];
+        if (rpc['method'] == 'initialize') {
+          for (final dir in ['.', '../bgtutor-linux', '../bgtutor-android']) {
+            final version = File('$dir/pubspec.yaml')
+                .readAsLinesSync()
+                .singleWhere((s) => s.startsWith('version:'))
+                .split(' ')
+                .last
+                .split('+')
+                .first;
+            expect(params['clientInfo']['version'], version);
+          }
+        }
         if (rpc['method'] == 'notifications/initialized') {
           expect(rpc.containsKey('id'), false);
           return http.Response('', 202);
@@ -135,6 +148,15 @@ void main() {
       'transcript': 'нова книга',
     });
     expect(list.lines.map((l) => l.text), ['нова книга', 'Да.', 'Точно така!']);
+  });
+
+  test('Manual turns discard digital silence but keep quiet speech', () {
+    final turn = ManualTurn()..add(Uint8List.fromList([0, 1]));
+    expect(turn.problem, contains('short'));
+    final quiet = ManualTurn()..add(Uint8List(Voice.rate));
+    expect(quiet.problem, contains('silent'));
+    quiet.add(Uint8List.fromList([1, 0]));
+    expect(quiet.problem, isNull);
   });
 
   test('WAV has 24khz mono samples and preserves PCM bytes', () {
