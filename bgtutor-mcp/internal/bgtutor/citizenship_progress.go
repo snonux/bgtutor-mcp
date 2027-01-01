@@ -2,9 +2,7 @@ package bgtutor
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -154,15 +152,11 @@ func (t *CitizenshipTracker) RecordExam(grade *CitizenshipGrade) error {
 
 func (t *CitizenshipTracker) read() (*citizenshipProgressFile, error) {
 	progress := &citizenshipProgressFile{FormatVersion: 1, Sections: []CitizenshipSectionProgress{}, Exams: []CitizenshipExamProgress{}}
-	data, err := os.ReadFile(t.Path)
-	if os.IsNotExist(err) {
-		return progress, nil
-	}
-	if err != nil {
+	if err := readJSONIfExists(t.Path, progress, "citizenship progress"); err != nil {
 		return nil, fmt.Errorf("read citizenship progress: %w", err)
 	}
-	if err := json.Unmarshal(data, progress); err != nil {
-		return nil, fmt.Errorf("decode citizenship progress: %w", err)
+	if progress.Sections == nil || progress.Exams == nil {
+		return nil, fmt.Errorf("missing citizenship progress sections or exams")
 	}
 	if progress.FormatVersion != 1 {
 		return nil, fmt.Errorf("unsupported citizenship progress format %d", progress.FormatVersion)

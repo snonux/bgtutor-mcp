@@ -303,12 +303,23 @@ func validKind(kind string) bool {
 
 func (n *Notebook) read() (*vocabFile, error) {
 	f := &vocabFile{FormatVersion: FormatVersion, Items: []VocabItem{}}
-	return f, readJSONIfExists(n.Path, f, "vocabulary file")
+	if err := readJSONIfExists(n.Path, f, "vocabulary file"); err != nil {
+		return nil, err
+	}
+	if f.FormatVersion != FormatVersion || f.Items == nil {
+		return nil, fmt.Errorf("invalid or unsupported vocabulary file")
+	}
+	for _, item := range f.Items {
+		if item.ID < 1 || item.Term == "" || !item.Review.validStep() {
+			return nil, fmt.Errorf("invalid vocabulary item %d", item.ID)
+		}
+	}
+	return f, nil
 }
 
 // readJSONIfExists fills v from path and leaves it unchanged when there is no
 // file yet. what names the file's content in the error.
-func readJSONIfExists(path string, v any, what string) error {
+func readJSONIfExists[T any](path string, v *T, what string) error {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -316,9 +327,12 @@ func readJSONIfExists(path string, v any, what string) error {
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(data, v); err != nil {
+	// Defaults apply only to missing files. An existing file must supply its own fields.
+	var decoded T
+	if err := json.Unmarshal(data, &decoded); err != nil {
 		return fmt.Errorf("%s is not a valid %s: %w", path, what, err)
 	}
+	*v = decoded
 	return nil
 }
 

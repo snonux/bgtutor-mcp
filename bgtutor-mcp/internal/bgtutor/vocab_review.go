@@ -154,6 +154,11 @@ func (it *VocabItem) dueAt() string {
 	return it.Review.DueAt
 }
 
+// A persisted step must be safe to advance into the interval table.
+func (r *ReviewState) validStep() bool {
+	return r == nil || (r.Step >= 0 && r.Step <= len(reviewDays))
+}
+
 // next returns the state after one more review of an item that was due at dueAt.
 // It works on a nil state, which is an item's first review.
 func (r *ReviewState) next(dueAt, result string, at time.Time) *ReviewState {

@@ -1,6 +1,7 @@
 package bgtutor
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -211,13 +212,22 @@ func (l *MistakeLog) find(id int) (*mistakeFile, int, error) {
 
 func (l *MistakeLog) read() (*mistakeFile, error) {
 	f := &mistakeFile{FormatVersion: FormatVersion, Items: []Mistake{}}
-	err := readJSONIfExists(l.Path, f, "mistake log")
+	if err := readJSONIfExists(l.Path, f, "mistake log"); err != nil {
+		return nil, err
+	}
+	if f.FormatVersion != FormatVersion || f.Items == nil {
+		return nil, fmt.Errorf("invalid or unsupported mistake log")
+	}
 	// A log from before last_id only has its items to go by. Catching up on every
 	// read means that Delete also stores the id it is about to remove.
 	for i := range f.Items {
-		f.LastID = max(f.LastID, f.Items[i].ID)
+		item := f.Items[i]
+		if item.ID < 1 || item.Correct == "" || !item.Review.validStep() {
+			return nil, fmt.Errorf("invalid mistake %d", item.ID)
+		}
+		f.LastID = max(f.LastID, item.ID)
 	}
-	return f, err
+	return f, nil
 }
 
 func (l *MistakeLog) write(f *mistakeFile) error { return WriteJSONAtomic(l.Path, f) }
