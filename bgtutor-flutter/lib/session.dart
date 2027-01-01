@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'usage.dart';
+import 'speech.dart';
 
 import 'package:record/record.dart';
 
@@ -199,13 +200,22 @@ class Session extends ChangeNotifier {
   Future<void> start(
     Tutor tutor,
     Chapter chapter,
-    Future<bool> Function(String, Json) approve,
-  ) async {
+    Future<bool> Function(String, Json) approve, {
+    required Speech speech,
+    bool practice = false,
+  }) async {
     _chapter = chapter;
-    _voice = Voice(_event, tutor, (name, args) async {
-      _timer?.cancel();
-      return approve(name, args);
-    }, onUsage: usage.record);
+    _voice = Voice(
+      _event,
+      tutor,
+      (name, args) async {
+        _timer?.cancel();
+        return approve(name, args);
+      },
+      speech: speech,
+      practice: practice,
+      onUsage: (data) => usage.record(data, model: speech.model),
+    );
     // Frame callbacks pause on a locked phone. Keep a playback clock for
     // voice interruption even while the screen is off.
     _speaker.positionUpdater = TimerPositionUpdater(
@@ -224,6 +234,10 @@ class Session extends ChangeNotifier {
     });
     _deadline();
     try {
+      if (practice) {
+        await _voice.connect('');
+        return;
+      }
       final lesson = await tutor.lesson(chapter);
       if (phase != Phase.ended) {
         transcript.lines.add(
@@ -240,7 +254,9 @@ class Session extends ChangeNotifier {
       }
     } catch (_) {
       _end(
-        'Could not open the lesson. Check f3s, your OpenAI key and network.',
+        practice
+            ? 'Could not open the sample chat. Check API access and connection.'
+            : 'Could not open the lesson. Check f3s, your OpenAI key and network.',
       );
     }
   }

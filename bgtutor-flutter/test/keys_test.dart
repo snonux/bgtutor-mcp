@@ -1,0 +1,142 @@
+import 'package:bg_tutor/keys.dart';
+import 'package:bg_tutor/main.dart';
+import 'package:bg_tutor/speech.dart';
+import 'package:bg_tutor/tutor.dart';
+import 'package:bg_tutor/usage.dart';
+import 'package:bg_tutor/voice.dart';
+import 'package:bg_tutor/voices_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart' hide matches;
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('Practice excludes lesson data, credentials and tools', () {
+    final tutor = Tutor(const Access('secret1', 'secret2'), http.Client())
+      ..instructions = 'PRIVATE';
+    addTearDown(tutor.client.close);
+    tutor.tools['save'] = {'name': 'save'};
+    final config = Voice.configuration(
+      tutor,
+      speech: const Speech(speaker: Speaker.cedar),
+      practice: true,
+    );
+    expect(config['audio']['output']['voice'], 'cedar');
+    expect(config['tools'], isEmpty);
+    expect(config.toString(), isNot(contains('PRIVATE')));
+    expect(config.toString(), isNot(contains('secret')));
+    expect(
+      estimate({
+        'input_token_details': {'audio_tokens': 100},
+        'output_token_details': {'text_tokens': 100},
+      }, model: SpeechModel.full),
+      closeTo(.0056, 1e-10),
+    );
+  });
+
+  testWidgets('Fuzzy help filters bindings and isolates text input', (
+    tester,
+  ) async {
+    expect(matches(Cmd.hands, 'hndfr'), isTrue);
+    await tester.pumpWidget(const ProviderScope(child: TutorApp()));
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await press(LogicalKeyboardKey.slash);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(find.text('Keyboard shortcuts'), findsOneWidget);
+    await press(LogicalKeyboardKey.slash);
+    final field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    await tester.enterText(field, 'hndfr');
+    await tester.pumpAndSettle();
+    expect(find.text(Cmd.hands.description), findsOneWidget);
+    await press(LogicalKeyboardKey.keyQ);
+    expect(find.text('Keyboard shortcuts'), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Keyboard shortcuts'), findsNothing);
+    await press(LogicalKeyboardKey.keyI);
+    await press(LogicalKeyboardKey.keyV);
+    expect(find.byType(Voices), findsNothing);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyV);
+    expect(find.byType(Voices), findsOneWidget);
+  });
+
+  testWidgets('Choose a voice with vi keys and retain after reload', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => preferredSpeech.value = const Speech());
+    await tester.pumpWidget(const ProviderScope(child: TutorApp()));
+    for (final key in [
+      LogicalKeyboardKey.keyV,
+      LogicalKeyboardKey.keyJ,
+      LogicalKeyboardKey.keyM,
+      LogicalKeyboardKey.enter,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Voice · Cedar'), findsOneWidget);
+    preferredSpeech.value = const Speech();
+    await loadSpeech();
+    expect(preferredSpeech.value.speaker, Speaker.cedar);
+    expect(preferredSpeech.value.model, SpeechModel.full);
+  });
+
+  testWidgets(
+    'Library jumps, filters and opens usage without leaking shortcuts',
+    (tester) async {
+      final tutor = Tutor(const Access('', ''), http.Client());
+      addTearDown(tutor.client.close);
+      final chapters = List.generate(
+        60,
+        (i) => Chapter({
+          'material_id': 'study/$i',
+          'index': i + 1,
+          'title': 'Entry $i',
+        }),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [tutorProvider.overrideWithValue(tutor)],
+          child: MaterialApp(home: Library(chapters)),
+        ),
+      );
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await press(LogicalKeyboardKey.keyG);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(find.text('Entry 59').hitTestable(), findsOneWidget);
+      await press(LogicalKeyboardKey.keyG);
+      await press(LogicalKeyboardKey.keyG);
+      expect(find.text('Entry 0').hitTestable(), findsOneWidget);
+      await press(LogicalKeyboardKey.slash);
+      await tester.enterText(find.byType(TextField), 'Entry 56');
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.keyU);
+      expect(find.byType(AlertDialog), findsNothing);
+      await press(LogicalKeyboardKey.escape);
+      await press(LogicalKeyboardKey.keyU);
+      expect(find.text('API usage · this device'), findsOneWidget);
+      await press(LogicalKeyboardKey.keyQ);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Entry 56'), findsWidgets);
+    },
+  );
+}

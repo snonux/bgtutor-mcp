@@ -16,3 +16,23 @@ flutter build linux --release --no-tree-shake-icons
 
 Keep the entire bundle together. **Connect with foostore** reads your two
 credentials when you connect. Manually entered keys last for this session.
+
+## Keyboard
+
+Press **?** or use the keyboard button for help. Type **/** and a few letters
+in order, such as `hndfr` for hands-free. Enter keeps the filter and returns
+to navigation. Esc clears the filter, then closes help. In text fields,
+letters are ordinary input. Press Esc to return to shortcuts.
+
+| Screen | Keys |
+| --- | --- |
+| Connect | `f` foostore, `i` token, `a` API key, Enter connect, `q` quit |
+| Library and lists | `j` / `k` next or previous, `gg` / `G` first or last, Enter or `l` open, `h` / `q` back |
+| Library | `/` search, `x` clear, `r` resume, `w` words, `m` mistakes, `e` exams, `i` interview |
+| Connect or library | `v` voices and models |
+| Voices | `b` / `e` Bulgarian or English clip, Space stop, `c` test chat, `m` switch model, `a` check API, Enter save |
+| Lesson | `i` type, Enter send, Space record/send or stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
+| Lesson and help | `j` / `k` scroll, `gg` / `G` top or bottom |
+| Confirmation | `y` approve, `n` decline |
+| Library or lesson | `u` monthly API usage |
+| Usage | `i` amount, `d` day, `o` OpenAI billing, `s` save |

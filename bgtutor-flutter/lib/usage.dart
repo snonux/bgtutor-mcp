@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tutor.dart';
+import 'speech.dart';
 
 final usage = Usage();
 
@@ -18,9 +19,9 @@ String date(DateTime time) => time.toIso8601String().substring(0, 10);
   return (start: boundary(month), end: boundary(month + 1));
 }
 
-// USD per million tokens for gpt-realtime-2.1-mini. Reasoning tokens are
+// USD per million tokens for the Realtime 2.1 models. Reasoning tokens are
 // already included in text output. Whisper bills by duration separately.
-double estimate(Json data) {
+double estimate(Json data, {SpeechModel model = SpeechModel.mini}) {
   if (data['type'] == 'duration') return (data['seconds'] as num) * .017 / 60;
   final input = data['input_token_details'] as Json;
   final cached = input['cached_tokens_details'] as Json? ?? {};
@@ -32,6 +33,11 @@ double estimate(Json data) {
         ((output[kind] ?? 0) as int) * out;
   }
 
+  if (model == SpeechModel.full) {
+    return (cost('text_tokens', 4, .40, 24) +
+            cost('audio_tokens', 32, .40, 64)) /
+        1000000;
+  }
   return (cost('text_tokens', .60, .06, 2.40) +
           cost('audio_tokens', 10, .30, 20)) /
       1000000;
@@ -77,7 +83,11 @@ class Usage extends ChangeNotifier {
     return (usd: usd, tokens: tokens, partial: partial);
   }
 
-  void record(Json? data, {DateTime? at}) {
+  void record(
+    Json? data, {
+    DateTime? at,
+    SpeechModel model = SpeechModel.mini,
+  }) {
     final now = at ?? DateTime.now();
     final today = _days.putIfAbsent(
       date(now),
@@ -85,7 +95,7 @@ class Usage extends ChangeNotifier {
     );
     try {
       if (data == null) throw const FormatException();
-      today['usd'] += estimate(data);
+      today['usd'] += estimate(data, model: model);
       today['tokens'] += data['total_tokens'] ?? 0;
     } catch (_) {
       // A billing schema change must never break the voice session.

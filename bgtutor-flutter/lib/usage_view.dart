@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'usage.dart';
+import 'keys.dart';
+
+void showUsage(BuildContext context) =>
+    showDialog<void>(context: context, builder: (_) => const _Details());
 
 String money(double value) =>
     '\$${value.toStringAsFixed(value > 0 && value < .01 ? 4 : 2)}';
@@ -18,10 +22,7 @@ class UsageButton extends StatelessWidget {
         label: Text(
           'Monthly API · ~${money(spent.usd)} used${spent.partial || !usage.saved ? "*" : ""}',
         ),
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const _Details(),
-        ),
+        onPressed: () => showUsage(context),
       );
     },
   );
@@ -37,9 +38,12 @@ class _DetailsState extends State<_Details> {
   final amount = TextEditingController(text: usage.budget?.toString() ?? '');
   final day = TextEditingController(text: usage.renewal.toString());
   String? error;
+  final amountFocus = FocusNode(), dayFocus = FocusNode();
 
   @override
   void dispose() {
+    amountFocus.dispose();
+    dayFocus.dispose();
     amount.dispose();
     day.dispose();
     super.dispose();
@@ -82,61 +86,72 @@ class _DetailsState extends State<_Details> {
       final period = cycle(now, usage.renewal);
       final total = usage.total(now);
       final left = (usage.budget ?? 0) - total.usd;
-      return AlertDialog(
-        title: const Text('API usage · this device'),
-        scrollable: true,
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '~${money(total.usd)} used · ${total.tokens} tokens',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (usage.budget != null)
+      return ViKeys(
+        {
+          Cmd.back: () => Navigator.pop(context),
+          Cmd.amount: amountFocus.requestFocus,
+          Cmd.day: dayFocus.requestFocus,
+          Cmd.billing: billing,
+          Cmd.save: save,
+        },
+        child: AlertDialog(
+          title: const Text('API usage · this device'),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                '~${money(left.abs())} ${left < 0 ? "over budget" : "left in budget"}',
+                '~${money(total.usd)} used · ${total.tokens} tokens',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            Text('Resets on ${date(period.end)} (local time)'),
-            const SizedBox(height: 12),
-            Text(
-              'BG Tutor estimates voice and transcription costs here since ${usage.since}. Other devices and apps are excluded. Your budget is a guide only.',
-            ),
-            if (total.partial) const Text('Some usage details were missing.'),
-            if (!usage.saved)
-              const Text(
-                'Local storage unavailable. Totals may be incomplete.',
+              if (usage.budget != null)
+                Text(
+                  '~${money(left.abs())} ${left < 0 ? "over budget" : "left in budget"}',
+                ),
+              Text('Resets on ${date(period.end)} (local time)'),
+              const SizedBox(height: 12),
+              Text(
+                'BG Tutor estimates voice and transcription costs here since ${usage.since}. Other devices and apps are excluded. Your budget is a guide only.',
               ),
+              if (total.partial) const Text('Some usage details were missing.'),
+              if (!usage.saved)
+                const Text(
+                  'Local storage unavailable. Totals may be incomplete.',
+                ),
+              TextButton(
+                onPressed: billing,
+                child: const Text('OpenAI balance and credit expiry ↗'),
+              ),
+              TextField(
+                controller: amount,
+                focusNode: amountFocus,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Monthly budget in USD (optional)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: day,
+                focusNode: dayFocus,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Reset day of month (1–31)',
+                ),
+              ),
+              if (error != null) SelectableText(error!),
+            ],
+          ),
+          actions: [
             TextButton(
-              onPressed: billing,
-              child: const Text('OpenAI balance and credit expiry ↗'),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
             ),
-            TextField(
-              controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Monthly budget in USD (optional)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: day,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Reset day of month (1–31)',
-              ),
-            ),
-            if (error != null) SelectableText(error!),
+            FilledButton(onPressed: save, child: const Text('Save')),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          FilledButton(onPressed: save, child: const Text('Save')),
-        ],
       );
     },
   );

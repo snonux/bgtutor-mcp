@@ -1,14 +1,25 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import 'main.dart' show pine, ink, eyebrow;
 import 'session.dart';
+import 'speech.dart';
 import 'usage_view.dart';
+import 'keys.dart';
 import 'tutor.dart';
 
 class Conversation extends StatefulWidget {
-  const Conversation(this.tutor, this.chapter, {super.key});
+  const Conversation(
+    this.tutor,
+    this.chapter, {
+    required this.speech,
+    this.practice = false,
+    super.key,
+  });
+  final Speech speech;
+  final bool practice;
   final Tutor tutor;
   final Chapter chapter;
   @override
@@ -20,13 +31,20 @@ class _ConversationState extends State<Conversation>
   final session = Session();
   final scroll = ScrollController();
   final input = TextEditingController();
+  final editor = FocusNode();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     session.addListener(_changed);
-    session.start(widget.tutor, widget.chapter, _approve);
+    session.start(
+      widget.tutor,
+      widget.chapter,
+      _approve,
+      speech: widget.speech,
+      practice: widget.practice,
+    );
   }
 
   @override
@@ -45,6 +63,7 @@ class _ConversationState extends State<Conversation>
     session.dispose();
     scroll.dispose();
     input.dispose();
+    editor.dispose();
     super.dispose();
   }
 
@@ -62,22 +81,29 @@ class _ConversationState extends State<Conversation>
     if (!mounted) return false;
     return await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Update your f3s data?'),
-            scrollable: true,
-            content: SelectableText(
-              '$name\n\n${const JsonEncoder.withIndent("  ").convert(arguments)}',
+          builder: (ctx) => ViKeys(
+            {
+              Cmd.allow: () => Navigator.pop(ctx, true),
+              Cmd.decline: () => Navigator.pop(ctx, false),
+              Cmd.back: () => Navigator.pop(ctx, false),
+            },
+            child: AlertDialog(
+              title: const Text('Update your f3s data?'),
+              scrollable: true,
+              content: SelectableText(
+                '$name\n\n${const JsonEncoder.withIndent("  ").convert(arguments)}',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Skip'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Allow once'),
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Skip'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Allow once'),
-              ),
-            ],
           ),
         ) ??
         false;
@@ -85,20 +111,40 @@ class _ConversationState extends State<Conversation>
 
   void _send() {
     if (session.phase != Phase.ready) return;
+    editor.unfocus();
     session.send(input.text);
     input.clear();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: header(), body: conversation());
+  Widget build(BuildContext context) => ViKeys({
+    ...scrollKeys(scroll),
+    Cmd.back: () => Navigator.pop(context),
+    Cmd.usage: () => showUsage(context),
+    if (session.phase == Phase.ready) ...{
+      Cmd.insert: editor.requestFocus,
+      Cmd.send: _send,
+      Cmd.language: session.toggleLanguage,
+      Cmd.mic: session.listen,
+      Cmd.hands: _handsFree,
+    },
+    if (session.canReplay) Cmd.replay: session.play,
+    if (session.handsFree) Cmd.hands: session.stopHandsFree,
+    if (session.phase == Phase.listening && !session.handsFree) ...{
+      Cmd.mic: session.finish,
+      Cmd.cancel: () => session.finish(cancel: true),
+    },
+    if (session.phase == Phase.speaking) Cmd.stop: session.silence,
+  }, child: Scaffold(appBar: header(), body: conversation()));
 
   PreferredSizeWidget header() => AppBar(
     title: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'F3S   /   ${widget.chapter.label.toUpperCase()}',
+          widget.practice
+              ? 'SAMPLE  /  ${widget.speech.model.label}'
+              : 'F3S   /   ${widget.chapter.label.toUpperCase()}',
           style: eyebrow.copyWith(color: pine),
         ),
         Text(
@@ -123,6 +169,7 @@ class _ConversationState extends State<Conversation>
         onPressed: session.canReplay ? session.play : null,
         icon: const Icon(Icons.replay),
       ),
+      if (Platform.isLinux) const HelpButton(),
       const SizedBox(width: 8),
     ],
   );
@@ -156,7 +203,9 @@ class _ConversationState extends State<Conversation>
                 padding: const EdgeInsets.all(16),
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Back to lessons'),
+                  child: Text(
+                    widget.practice ? 'Back to voices' : 'Back to lessons',
+                  ),
                 ),
               )
             else
@@ -184,7 +233,10 @@ class _ConversationState extends State<Conversation>
           const SizedBox(height: 8),
           Text(
             switch (phase) {
-              Phase.connecting => 'Opening the f3s lesson…',
+              Phase.connecting =>
+                widget.practice
+                    ? 'Opening sample chat…'
+                    : 'Opening the f3s lesson…',
               Phase.thinking => session.activeTool ?? 'Preparing a reply…',
               Phase.listening when session.handsFree =>
                 session.speechDetected
@@ -246,21 +298,28 @@ class _ConversationState extends State<Conversation>
   Future<void> _handsFree() async {
     final agreed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hands-free conversation'),
-        content: const Text(
-          'The microphone streams to OpenAI while you or the tutor speak, even with the screen locked on Android. Speak to interrupt and pause to send. Use headphones to avoid echo. API charges apply. Listening stops after five quiet minutes or when you leave this lesson.',
+      builder: (ctx) => ViKeys(
+        {
+          Cmd.allow: () => Navigator.pop(ctx, true),
+          Cmd.decline: () => Navigator.pop(ctx, false),
+          Cmd.back: () => Navigator.pop(ctx, false),
+        },
+        child: AlertDialog(
+          title: const Text('Hands-free conversation'),
+          content: const Text(
+            'The microphone streams to OpenAI while you or the tutor speak, even with the screen locked on Android. Speak to interrupt and pause to send. Use headphones to avoid echo. API charges apply. Listening stops after five quiet minutes or when you leave this lesson.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Start listening'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Start listening'),
-          ),
-        ],
       ),
     );
     if (agreed == true && mounted) await session.startHandsFree();
@@ -287,6 +346,7 @@ class _ConversationState extends State<Conversation>
       Expanded(
         child: TextField(
           controller: input,
+          focusNode: editor,
           onSubmitted: (_) => _send(),
           enabled: ready,
           decoration: InputDecoration(

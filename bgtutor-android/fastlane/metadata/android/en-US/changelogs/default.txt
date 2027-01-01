@@ -1,1 +1,1 @@
-First Android release. Browse Bulgarian citizenship lessons, speak or type, follow playback captions, and review vocabulary with f3s. In hands-free mode, speak to interrupt the tutor even with the screen locked. Track estimated monthly API costs on this device.
+Compare ten tutor voices with offline Bulgarian and English samples. Start a live test chat without sharing your lessons. Choose Realtime 2.1 mini or 2.1, check which models your API key lists, and save your choice for future lessons.

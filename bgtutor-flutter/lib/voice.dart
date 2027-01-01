@@ -4,10 +4,20 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'tutor.dart';
+import 'speech.dart';
 
 /// One WebSocket per lesson. The MCP token never leaves Tutor.
 class Voice {
-  Voice(this.onEvent, this.tutor, this.approve, {this.onUsage});
+  Voice(
+    this.onEvent,
+    this.tutor,
+    this.approve, {
+    this.onUsage,
+    this.speech = const Speech(),
+    this.practice = false,
+  });
+  final Speech speech;
+  final bool practice;
   final void Function(Json?)? onUsage;
   final Tutor tutor;
   final Future<bool> Function(String, Json) approve;
@@ -16,13 +26,12 @@ class Voice {
   final void Function(Json event) onEvent;
   WebSocket? _socket;
   bool _closed = false;
-  static const model = 'gpt-realtime-2.1-mini';
   static const rate = 24000;
 
   Future<void> connect(String lesson) async {
     _lesson = lesson;
     final socket = await WebSocket.connect(
-      'wss://api.openai.com/v1/realtime?model=$model',
+      'wss://api.openai.com/v1/realtime?model=${speech.model.id}',
       headers: {'Authorization': 'Bearer ${tutor.access.key}'},
       compression: CompressionOptions.compressionOff,
     );
@@ -40,7 +49,10 @@ class Voice {
       onError: (Object _) => _lost(),
       cancelOnError: true,
     );
-    _send({'type': 'session.update', 'session': configuration(tutor)});
+    _send({
+      'type': 'session.update',
+      'session': configuration(tutor, speech: speech, practice: practice),
+    });
   }
 
   void _lost() {
@@ -63,22 +75,31 @@ For a one-off English translation or explanation, return to Bulgarian immediatel
 afterwards. If asked to switch to English, continue in English until asked to
 switch back. Start every new lesson in Bulgarian.""";
 
-  static Json configuration(Tutor tutor) {
+  static Json configuration(
+    Tutor tutor, {
+    Speech speech = const Speech(),
+    bool practice = false,
+  }) {
     const format = {'type': 'audio/pcm', 'rate': rate};
     return {
       'type': 'realtime',
       'output_modalities': ['audio'],
       'max_output_tokens': 1800,
-      'tools': tutor.functions.toList(),
+      'tools': practice ? [] : tutor.functions.toList(),
       'audio': {
         'input': {
           'format': format,
           'turn_detection': null,
           'transcription': {'model': 'gpt-realtime-whisper', 'language': 'bg'},
         },
-        'output': {'format': format, 'voice': 'marin'},
+        'output': {'format': format, 'voice': speech.speaker.name},
       },
-      'instructions': '''${tutor.instructions}
+      'instructions': practice
+          ? '''You are a Bulgarian conversation partner in a short voice trial.
+Greet the learner naturally. Ask one question about their day. Respond to what
+they actually say in one or two short sentences at a time. No tools or saves.
+$teachingLanguage'''
+          : '''${tutor.instructions}
 
 This client already loaded the study plan and catalog. Do not repeat those initial calls. Follow the selected activity.
 Keep turns brief. Use the actual tools for data and saves. Never say a change was saved
@@ -91,6 +112,13 @@ $teachingLanguage''',
   }
 
   void begin(Chapter chapter) {
+    if (practice) {
+      text(
+        'Започни кратък разговор на български. Как мина денят ми?',
+        opening: true,
+      );
+      return;
+    }
     final task = chapter.review
         ? 'Resume at this review point. Turn the pending question into a Bulgarian-only exercise without giving its answer: ${chapter.note}'
         : 'Use the selected activity. Ask the first question only and wait.';
@@ -179,7 +207,7 @@ $teachingLanguage''',
       Json result;
       try {
         final args = jsonDecode(call['arguments']) as Json;
-        final known = tutor.tools.containsKey(name);
+        final known = !practice && tutor.tools.containsKey(name);
         final allowed =
             known && (tutor.readOnly(name) || await approve(name, args));
         if (_closed) return;

@@ -5,7 +5,7 @@ review grammar, or take a mock exam. The tutor speaks Bulgarian unless you
 request English. Follow the captions, ask for a hint or interrupt by speaking
 in hands-free mode.
 
-[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.1.0) ·
+[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.0) ·
 [Add Paul's F-Droid repository](https://fdroid.link/#https://snonux.github.io/fdroid/repo?fingerprint=04B05FB0565543E058372B867B3D3A699D9D668388CE670478EDD4116D736DF7) ·
 [Linux setup](bgtutor-linux/) · [Voice and privacy guide](bgtutor-flutter/)
 
@@ -27,6 +27,19 @@ The app asks before making changes to your learning record.
 2. Enter both credentials or use foostore on Linux. Pick **Browse lessons**.
 3. Choose a lesson. Type, use the microphone, or enable **Hands-free conversation**
    after the opening reply. Headphones help prevent echo.
+
+## Try a voice
+
+Open **Voice** at sign-in or in the library. Press **BG** or **EN** next to
+any voice to compare offline phrases. **Test chat** starts a live, billable
+conversation with the selected model, separate from your learner record.
+Press **Use** to save your choice. On Linux, press **?** for shortcuts and
+**/** to search them.
+
+<p>
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="30%" alt="Voice and model selector">
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="30%" alt="Sample chat with Cedar">
+</p>
 
 ## Source
 

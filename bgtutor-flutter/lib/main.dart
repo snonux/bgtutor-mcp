@@ -2,14 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'tutor.dart';
+import 'keys.dart';
 import 'conversation.dart';
 import 'usage.dart';
 import 'usage_view.dart';
+import 'voices_view.dart';
 
 const pine = Color(0xff075b50),
     ink = Color(0xff132f30),
@@ -26,7 +29,7 @@ final tutorProvider = Provider<Tutor>(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await usage.load();
+  await Future.wait([usage.load(), loadSpeech()]);
   runApp(const ProviderScope(child: TutorApp()));
 }
 
@@ -67,6 +70,7 @@ class Connect extends StatefulWidget {
 
 class _ConnectState extends State<Connect> {
   final token = TextEditingController(), key = TextEditingController();
+  final tokenFocus = FocusNode(), apiFocus = FocusNode();
   static const storage = FlutterSecureStorage();
   static const entry = 'bg-tutor-access';
   bool busy = false, remember = false;
@@ -98,6 +102,8 @@ class _ConnectState extends State<Connect> {
 
   @override
   void dispose() {
+    tokenFocus.dispose();
+    apiFocus.dispose();
     token.dispose();
     key.dispose();
     super.dispose();
@@ -156,43 +162,58 @@ class _ConnectState extends State<Connect> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const BannerArt(
-                  title: 'Здравей!',
-                  subtitle: 'BG TUTOR    /    BULGARIAN',
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Connect to your tutor',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                const Text(Tutor.host, style: TextStyle(color: pine)),
-                const SizedBox(height: 20),
-                ...credentials(),
-                if (busy) const LinearProgressIndicator(),
-                if (error != null)
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+  Widget build(BuildContext context) => ViKeys(
+    {
+      Cmd.exit: () => exit(0),
+      if (!busy) ...{
+        Cmd.voices: () => showVoices(context, key.text.trim()),
+        Cmd.vault: () => connect(vault: true),
+        Cmd.token: tokenFocus.requestFocus,
+        Cmd.api: apiFocus.requestFocus,
+        Cmd.connect: connect,
+      },
+    },
+    child: Scaffold(
+      appBar: Platform.isLinux ? AppBar(actions: const [HelpButton()]) : null,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const BannerArt(
+                    title: 'Здравей!',
+                    subtitle: 'BG TUTOR    /    BULGARIAN',
                   ),
-                const SizedBox(height: 18),
-                const Text(
-                  'AI voice uses OpenAI credits. Lessons, tool results and your turns go to OpenAI. You approve each change to your f3s data.',
-                  style: TextStyle(fontSize: 13, height: 1.5),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Connect to your tutor',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(Tutor.host, style: TextStyle(color: pine)),
+                  const SizedBox(height: 20),
+                  ...credentials(),
+                  if (!busy)
+                    VoiceButton(() => showVoices(context, key.text.trim())),
+                  if (busy) const LinearProgressIndicator(),
+                  if (error != null)
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'AI voice uses OpenAI credits. Lessons, tool results and your turns go to OpenAI. You approve each change to your f3s data.',
+                    style: TextStyle(fontSize: 13, height: 1.5),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -231,6 +252,9 @@ class _ConnectState extends State<Connect> {
   Widget field(String label, TextEditingController controller) => TextField(
     enabled: !busy,
     controller: controller,
+    focusNode: controller == token ? tokenFocus : apiFocus,
+    onSubmitted: (_) =>
+        controller == token ? apiFocus.requestFocus() : connect(),
     obscureText: true,
     autocorrect: false,
     enableSuggestions: false,
@@ -311,11 +335,61 @@ class Library extends ConsumerStatefulWidget {
 class _LibraryState extends ConsumerState<Library> {
   late List<Chapter> items = widget.items;
   String search = '';
+  final searchFocus = FocusNode();
+  final filter = TextEditingController();
+  final selection = Selection();
+
+  @override
+  void dispose() {
+    searchFocus.dispose();
+    filter.dispose();
+    super.dispose();
+  }
+
+  void searchFor(String value) => setState(() {
+    search = value.toLowerCase().trim();
+    selection.index = -1;
+  });
+
+  static const words = 'Start a vocabulary drill using get_vocabulary_drill.';
+  static const mistakes = 'Start a mistake quiz using get_mistake_quiz.';
+  void interview() => open(items.firstWhere((c) => c.id == 'study/interview'));
+
+  Bindings shortcuts(List<Chapter> chapters, Chapter first) => {
+    ...selection.bind(
+      chapters.length,
+      () => setState(() {}),
+      (i) => open(chapters[i]),
+    ),
+    Cmd.filter: () {
+      searchFocus.requestFocus();
+      filter.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: filter.text.length,
+      );
+    },
+    Cmd.reset: () {
+      filter.clear();
+      searchFor('');
+    },
+    Cmd.back: () => Navigator.pop(context),
+    Cmd.resume: () => open(first),
+    Cmd.words: () => open(Chapter.activity('Words', 'Words', words)),
+    Cmd.mistakes: () =>
+        open(Chapter.activity('Mistakes', 'Mistakes', mistakes)),
+    Cmd.exams: exams,
+    if (items.any((c) => c.id == 'study/interview')) Cmd.interview: interview,
+    Cmd.usage: () => showUsage(context),
+    Cmd.voices: () => showVoices(context, tutor.access.key),
+  };
   Tutor get tutor => ref.read(tutorProvider);
 
   Future<void> open(Chapter c) async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => Conversation(tutor, c)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Conversation(tutor, c, speech: preferredSpeech.value),
+      ),
+    );
     if (!mounted) return;
     try {
       final fresh = await tutor.plan();
@@ -346,27 +420,34 @@ class _LibraryState extends ConsumerState<Library> {
       if (group != 0) return group;
       return a.id == b.id ? a.index.compareTo(b.index) : a.id.compareTo(b.id);
     });
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('BG Tutor'),
-        actions: [
-          Text(
-            'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
-            style: const TextStyle(fontSize: 13, color: pine),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-            itemCount: chapters.length + 1,
-            itemBuilder: (_, index) {
-              if (index > 0) return tile(chapters[index - 1]);
-              return overview(first, review != null, chapters.isEmpty);
-            },
+    return ViKeys(
+      shortcuts(chapters, first),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('BG Tutor'),
+          actions: [
+            Text(
+              'f3s v${tutor.version}   ·   ${tutor.tools.length} tools',
+              style: const TextStyle(fontSize: 13, color: pine),
+            ),
+            if (Platform.isLinux) const HelpButton(),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView.builder(
+              scrollCacheExtent: Platform.isLinux
+                  ? const ScrollCacheExtent.pixels(50000)
+                  : null,
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+              itemCount: chapters.length + 1,
+              itemBuilder: (_, index) {
+                if (index > 0) return tile(chapters[index - 1], index - 1);
+                return overview(first, review != null, chapters.isEmpty);
+              },
+            ),
           ),
         ),
       ),
@@ -376,7 +457,13 @@ class _LibraryState extends ConsumerState<Library> {
   Widget overview(Chapter first, bool resume, bool empty) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const UsageButton(),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          VoiceButton(() => showVoices(context, tutor.access.key)),
+          const UsageButton(),
+        ],
+      ),
       BannerArt(
         title: first.title,
         subtitle: !resume ? 'FIRST LESSON' : 'SAVED REVIEW',
@@ -396,8 +483,13 @@ class _LibraryState extends ConsumerState<Library> {
       activities(),
       const SizedBox(height: 16),
       TextField(
-        onChanged: (value) =>
-            setState(() => search = value.toLowerCase().trim()),
+        controller: filter,
+        focusNode: searchFocus,
+        onChanged: searchFor,
+        onSubmitted: (_) {
+          searchFocus.unfocus();
+          setState(() => selection.index = 0);
+        },
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.search),
           hintText: 'Search ${items.length} study sections',
@@ -412,16 +504,8 @@ class _LibraryState extends ConsumerState<Library> {
     spacing: 8,
     runSpacing: 4,
     children: [
-      action(
-        Icons.menu_book,
-        'Words',
-        'Start a vocabulary drill using get_vocabulary_drill.',
-      ),
-      action(
-        Icons.history_edu,
-        'Mistakes',
-        'Start a mistake quiz using get_mistake_quiz.',
-      ),
+      action(Icons.menu_book, 'Words', words),
+      action(Icons.history_edu, 'Mistakes', mistakes),
       ActionChip(
         avatar: const Icon(Icons.assignment_outlined),
         label: const Text('Exams'),
@@ -431,8 +515,7 @@ class _LibraryState extends ConsumerState<Library> {
         ActionChip(
           avatar: const Icon(Icons.forum_outlined),
           label: const Text('Interview'),
-          onPressed: () =>
-              open(items.firstWhere((c) => c.id == 'study/interview')),
+          onPressed: interview,
         ),
     ],
   );
@@ -444,37 +527,58 @@ class _LibraryState extends ConsumerState<Library> {
   );
 
   Future<void> exams() async {
+    final cursor = Selection();
+    final entries = [
+      for (final test in tutor.tests)
+        Chapter.activity(
+          test['title'],
+          test['test_id'],
+          'Use test_id ${test["test_id"]}. Ask whether to practise one question at a time with feedback or take a full timed mock. Use get_citizenship_question or get_citizenship_exam accordingly.',
+        ),
+    ];
     final choice = await showModalBottomSheet<Chapter>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final test in tutor.tests)
-              ListTile(
-                title: Text(test['title']),
-                subtitle: Text(test['test_id']),
-                onTap: () => Navigator.pop(
-                  ctx,
-                  Chapter.activity(
-                    test['title'],
-                    test['test_id'],
-                    'Use test_id ${test["test_id"]}. Ask whether to practise one question at a time with feedback or take a full timed mock. Use get_citizenship_question or get_citizenship_exam accordingly.',
-                  ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          void choose(int i) => Navigator.pop(ctx, entries[i]);
+          return ViKeys(
+            {
+              Cmd.back: () => Navigator.pop(ctx),
+              ...cursor.bind(entries.length, () => update(() {}), choose),
+            },
+            child: SafeArea(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, entry) in entries.indexed)
+                      ListTile(
+                        key: cursor.key(i),
+                        selected: cursor.index == i,
+                        selectedTileColor: const Color(0xffdff2e8),
+                        title: Text(entry.title),
+                        subtitle: Text(entry.id),
+                        onTap: () => choose(i),
+                      ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+          );
+        },
       ),
     );
     if (choice != null && mounted) await open(choice);
   }
 
-  Widget tile(Chapter c) => Card(
+  Widget tile(Chapter c, int index) => Card(
+    key: Platform.isLinux ? selection.key(index) : null,
     margin: const EdgeInsets.only(bottom: 7),
     elevation: 0,
-    color: Colors.white,
+    color: Platform.isLinux && selection.index == index
+        ? const Color(0xffbeebd5)
+        : Colors.white,
     child: ListTile(
       onTap: () => open(c),
       minTileHeight: 68,

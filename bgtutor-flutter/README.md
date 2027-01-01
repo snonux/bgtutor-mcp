@@ -35,6 +35,24 @@ switch back. The BG/EN control only sets speech recognition.
    reach the server. Leaving a lesson does not automatically save a transcript
    or mark it mastered. For a full mock, use your own 60-minute timer.
 
+## Voices and models
+
+Select **Voice** at sign-in or in the library. Each voice has **BG** and
+**EN** buttons. These play short AI-generated WAV clips bundled with the app.
+They were recorded using Realtime 2.1 mini and require no network or credit.
+Select **Test chat** to try the highlighted voice with the chosen model.
+This opens a billable OpenAI session with no f3s tools, token or lesson data.
+Go back to compare another voice. **Use** remembers the choice on this device
+for new conversations. Leave the current lesson before changing voices.
+
+[OpenAI recommends Marin and Cedar](https://developers.openai.com/api/docs/guides/realtime-conversations).
+The default is Marin with [Realtime 2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+You can compare [Realtime 2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)
+on the same question. Its uncached audio input and output cost 3.2 times as
+much per token. **Check API models** lists the Realtime aliases visible to your
+key, including specialized models. A listing alone does not establish Bulgarian
+pronunciation quality or compatibility with this app.
+
 ## Hands-free conversation
 
 After the first reply choose **Hands-free conversation** and **Start listening**.
