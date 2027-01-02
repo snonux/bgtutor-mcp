@@ -8,7 +8,7 @@ Run `flutter analyze` in all three Flutter directories and `flutter test` in
 the shared one. See the platform READMEs for packaging and signing.
 Never commit credentials, private learner data, signing keys or key.properties.
 
-The Go server supports Bulgarian podcast lessons and citizenship practice. The binary is named
+The Go server supports Bulgarian podcast lessons, Everyday Bulgarian conversations and citizenship practice. The binary is named
 `bgtutor`; the Go module is `git.buetow.org/bgtutor-mcp`.
 
 ## Development
@@ -18,7 +18,7 @@ The Go server supports Bulgarian podcast lessons and citizenship practice. The b
 - Validate citizenship assets: `go run ./cmd/bgtutor validate --mode citizenship --data-dir ../../bgtutor-assets`.
 - Validate episodes: `go run ./cmd/bgtutor validate`.
 - Run locally: `go run ./cmd/bgtutor serve`.
-- Build container: `docker build -t bgtutor:0.33.0 .` (from the checkout root).
+- Build container: `docker build -t bgtutor:0.34.0 .` (from the checkout root).
 
 The default library is `data/`; override it with `--data-dir` or
 `BGTUTOR_DATA_DIR`. Set `BGTUTOR_TOKEN` to listen beyond localhost.

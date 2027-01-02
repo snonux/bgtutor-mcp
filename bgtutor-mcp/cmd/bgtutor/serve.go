@@ -31,7 +31,7 @@ token the server refuses to listen on anything but localhost.`,
 			return serve(cmd.Context(), dataDir, addr, os.Getenv("BGTUTOR_TOKEN"), mode)
 		},
 	}
-	cmd.Flags().StringVar(&mode, "mode", envOr("BGTUTOR_MODE", "podcast"), "tutor mode: podcast or citizenship (env BGTUTOR_MODE)")
+	cmd.Flags().StringVar(&mode, "mode", envOr("BGTUTOR_MODE", "podcast"), "tutor mode: podcast, conversation or citizenship (env BGTUTOR_MODE)")
 	cmd.Flags().StringVar(&addr, "addr", envOr("BGTUTOR_ADDR", "127.0.0.1:8080"), "listen address (env BGTUTOR_ADDR)")
 	return cmd
 }
@@ -52,7 +52,7 @@ func newHTTPServer(dataDir, addr, token, mode string) (*http.Server, error) {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	accessLogger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	opts := mcpserver.HTTPOptions{Token: token, Logger: logger, AccessLogger: accessLogger}
-	if mode == "citizenship" {
+	if mode == "citizenship" || mode == "conversation" {
 		opts.UsagePath = filepath.Join(dataDir, "citizenship-progress", "api-usage.json")
 	}
 	srv := &http.Server{

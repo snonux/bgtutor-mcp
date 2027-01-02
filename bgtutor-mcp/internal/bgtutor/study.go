@@ -10,12 +10,13 @@ import (
 // StudyCheckpoint is a resume point, independent of assessed mastery.
 // Keep only the last visible tutor prompt, never a learner's raw answers.
 type StudyCheckpoint struct {
-	MaterialID string `json:"material_id"`
-	Index      int    `json:"index"`
-	Status     string `json:"status"`
-	Prompt     string `json:"prompt,omitempty"`
-	Turns      int    `json:"turns"`
-	UpdatedMS  int64  `json:"updated_ms"`
+	Talk       *TalkSession `json:"talk,omitempty"`
+	MaterialID string       `json:"material_id"`
+	Index      int          `json:"index"`
+	Status     string       `json:"status"`
+	Prompt     string       `json:"prompt,omitempty"`
+	Turns      int          `json:"turns"`
+	UpdatedMS  int64        `json:"updated_ms"`
 }
 
 type StudySnapshot struct {
@@ -30,19 +31,27 @@ type StudySummary struct {
 }
 
 type studyFile struct {
+	Results []TalkResult              `json:"results,omitempty"`
 	Version int                       `json:"version"`
 	Devices map[string]map[string]int `json:"devices"`
 	Resume  *StudyCheckpoint          `json:"resume,omitempty"`
 }
 
 type StudyStore struct {
-	Path string
-	mu   sync.Mutex
+	Conversation bool
+	Path         string
+	mu           sync.Mutex
 }
 
-func (c *StudyCheckpoint) valid() bool {
+func (s *StudyStore) valid(c *StudyCheckpoint) bool {
 	if c == nil {
 		return true
+	}
+	if s.Conversation != (c.Talk != nil) {
+		return false
+	}
+	if c.Talk != nil && (!c.Talk.valid() || c.MaterialID != "talk/"+c.Talk.Options.Scenario || c.Index != 0) {
+		return false
 	}
 	if c.MaterialID == "" || len(c.MaterialID) > 512 || c.Index < 0 || c.Index > 100000 || c.Turns < 0 || c.UpdatedMS <= 0 || utf8.RuneCountInString(c.Prompt) > 360 {
 		return false
@@ -68,7 +77,7 @@ func (s *StudyStore) read() (*studyFile, error) {
 	if err := readJSONIfExists(s.Path, f, "study history"); err != nil {
 		return nil, err
 	}
-	if f.Version != 1 || f.Devices == nil || !f.Resume.valid() {
+	if f.Version != 1 || f.Devices == nil || !s.valid(f.Resume) {
 		return nil, fmt.Errorf("invalid study history")
 	}
 	for id, days := range f.Devices {
@@ -85,7 +94,7 @@ func (s *StudyStore) Sync(in StudySnapshot, now time.Time) (*StudySummary, error
 	if (in.Device != "" || len(in.Seconds) > 0 || in.Resume != nil) && !installationID.MatchString(in.Device) {
 		return nil, userErrorf("Invalid installation ID.")
 	}
-	if len(in.Seconds) > 370 || !validStudyDays(in.Seconds) || !in.Resume.valid() ||
+	if len(in.Seconds) > 370 || !validStudyDays(in.Seconds) || !s.valid(in.Resume) ||
 		(in.Resume != nil && in.Resume.UpdatedMS > now.Add(5*time.Minute).UnixMilli()) {
 		return nil, userErrorf("Invalid study counters or checkpoint.")
 	}
@@ -118,7 +127,7 @@ func (f *studyFile) merge(in StudySnapshot) bool {
 		f.Devices[in.Device][day] = seconds
 		changed = true
 	}
-	if in.Resume != nil && (f.Resume == nil || in.Resume.UpdatedMS > f.Resume.UpdatedMS) {
+	if in.Resume != nil && !f.finished(in.Resume.Talk) && (f.Resume == nil || in.Resume.UpdatedMS > f.Resume.UpdatedMS) {
 		f.Resume = in.Resume
 		changed = true
 	}

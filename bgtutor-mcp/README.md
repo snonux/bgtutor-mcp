@@ -104,7 +104,7 @@ BGTUTOR_TOKEN=$(openssl rand -hex 32) ./bgtutor serve --addr 127.0.0.1:8080
 | Setting | Flag / env | Default |
 |---|---|---|
 | Library directory | `--data-dir` / `BGTUTOR_DATA_DIR` | `data` |
-| Tutor mode | `--mode` / `BGTUTOR_MODE` | `podcast`; use `citizenship` for exam preparation |
+| Tutor mode | `--mode` / `BGTUTOR_MODE` | `podcast`, `conversation` or `citizenship` |
 | Listen address | `--addr` / `BGTUTOR_ADDR` | `127.0.0.1:8080` |
 | Bearer token | `BGTUTOR_TOKEN` | none; required for non-localhost addresses |
 
@@ -176,8 +176,8 @@ lesson content do not appear in the logs.
 ## Container image
 
 ```bash
-docker build -t bgtutor:0.33.0 ..   # Dockerfile lives one directory up
-docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.33.0
+docker build -t bgtutor:0.34.0 ..   # Dockerfile lives one directory up
+docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.34.0
 ```
 
 Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
@@ -204,7 +204,7 @@ From the repository root, build the race-test target before publishing an image.
 
 ```sh
 podman build --target test -t bgtutor-runtime-tests .
-podman build --target runtime -t bgtutor:0.33.0 .
+podman build --target runtime -t bgtutor:0.34.0 .
 ```
 
 The test target requires only the two checked-in sample-episode JSON fixtures;
@@ -225,3 +225,41 @@ The single server process serializes writes to
 keeps the most recent 38 days plus today and permits tomorrow for time zone
 differences. Retries keep the highest counts for each day and installation.
 The OpenAI key and conversations are never part of these requests.
+
+## Everyday Bulgarian
+
+Run `bgtutor validate --mode conversation` or `bgtutor serve --mode conversation`
+for standalone conversation practice. Citizenship mode also exposes the
+eight conversation tools and the three podcast tools at the same endpoint.
+The single server process owns the learner files. Run one writer per data
+directory. Both modes share vocabulary, mistake reviews, usage and study time.
+
+The [built-in catalog](internal/bgtutor/conversations/scenarios.json) contains
+30 fictional situations with two complications each. To customize them, copy
+the JSON array to `<data-dir>/conversations/scenarios.json`, edit it and validate.
+The override replaces the entire catalog. Keep IDs stable for resume.
+
+| Tool | Purpose |
+| --- | --- |
+| `list_scenarios` | Browse scene IDs, roles, goals and Bulgarian openings |
+| `get_conversation_context` | Preview a scene and relevant vocabulary and corrected phrases |
+| `start_conversation` | Select a scenario ID, `free`, `surprise` or `weak`. Receive a fresh talk ID and settings without a write |
+| `introduce_complication` | Fetch twist 1 or 2 for the current scene |
+| `save_conversation_progress` | Sync cumulative daily seconds and a checkpoint with the returned talk object |
+| `resume_conversation` | Retrieve the last unfinished conversation, prompt and settings |
+| `finish_conversation` | Save an approved review for the active ID after at least one reply |
+| `get_conversation_stats` | Review daily seconds, completions, five recent results and a suggested level |
+
+For example, start with `{"scenario":"restaurant","style":"roleplay","level":"A2","corrections":"natural"}`.
+Use `resume.talk` for the returned talk object, `material_id` of
+`talk/restaurant`, index 0 and the [checkpoint fields](CITIZENSHIP.md#automatic-checkpoints).
+Save the complication number after introducing it. Timer clients send their
+installation ID and daily counters. Other clients can omit both.
+
+The server stores conversation progress, completed reviews and time in
+`citizenship-progress/conversations.json`. Conversation time is a subset of
+overall study time. The suggested practice level starts at A2, steps down on
+a support rating and rises after two strong reviews at the same level with
+at least three replies each. This is a coaching heuristic. Only a tutor with
+conversation context can provide the assessment. Surprise favours new scenes
+and difficult topics. Guided practice incorporates saved corrections.

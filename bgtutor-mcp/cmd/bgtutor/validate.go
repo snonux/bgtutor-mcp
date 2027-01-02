@@ -15,19 +15,27 @@ func newValidateCmd() *cobra.Command {
 	var mode string
 	cmd := &cobra.Command{
 		Use:   "validate [ID...]",
-		Short: "Check podcast episodes or citizenship tests (all if no IDs given)",
+		Short: "Check podcast episodes, conversations or citizenship tests (all if no IDs given)",
 		RunE: func(cmd *cobra.Command, ids []string) error {
 			switch mode {
 			case "podcast":
 				return validateEpisodes(cmd, ids)
+			case "conversation":
+				dir, _ := cmd.Flags().GetString("data-dir")
+				scenes, err := bgtutor.LoadScenarios(dir)
+				if err != nil {
+					return err
+				}
+				cmd.Printf("%d validated conversation scenarios\n", len(scenes))
+				return nil
 			case "citizenship":
 				return validateCitizenship(cmd, ids)
 			default:
-				return fmt.Errorf("unknown mode %q; choose podcast or citizenship", mode)
+				return fmt.Errorf("unknown mode %q; choose podcast, conversation or citizenship", mode)
 			}
 		},
 	}
-	cmd.Flags().StringVar(&mode, "mode", envOr("BGTUTOR_MODE", "podcast"), "library to validate: podcast or citizenship (env BGTUTOR_MODE)")
+	cmd.Flags().StringVar(&mode, "mode", envOr("BGTUTOR_MODE", "podcast"), "library to validate: podcast, conversation or citizenship (env BGTUTOR_MODE)")
 	return cmd
 }
 

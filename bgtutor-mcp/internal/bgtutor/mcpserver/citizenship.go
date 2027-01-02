@@ -117,34 +117,53 @@ type citizenshipProgressIn struct {
 	Note       string `json:"note,omitempty" jsonschema:"short note about weak points to revisit"`
 }
 
-// NewWithMode builds either the default podcast server or citizenship preparation.
+// NewWithMode builds the selected tutor.
 // Invalid modes fail before the HTTP listener starts.
 func NewWithMode(dataDir, mode string) (*mcp.Server, error) {
 	switch mode {
 	case "podcast":
 		return New(dataDir), nil
-	case "citizenship":
-		return newCitizenshipServer(dataDir), nil
+	case "citizenship", "conversation":
+		if _, err := bgtutor.LoadScenarios(dataDir); err != nil {
+			return nil, err
+		}
+		return newStudyServer(dataDir, mode), nil
 	default:
-		return nil, fmt.Errorf("unknown mode %q; choose podcast or citizenship", mode)
+		return nil, fmt.Errorf("unknown mode %q; choose podcast, conversation or citizenship", mode)
 	}
 }
 
-func newCitizenshipServer(dataDir string) *mcp.Server {
+func newStudyServer(dataDir, mode string) *mcp.Server {
 	lib := bgtutor.NewCitizenshipLibrary(filepath.Join(dataDir, "citizenship-test"))
 	tracker := bgtutor.NewCitizenshipTracker(filepath.Join(dataDir, "citizenship-progress", "saved.json"), lib)
 	study := &bgtutor.StudyStore{Path: filepath.Join(dataDir, "citizenship-progress", "study.json")}
 	t := &citizenshipTools{lib: lib, tracker: tracker, study: study}
-	server := mcp.NewServer(&mcp.Implementation{Name: "bulgarian-citizenship-tutor", Title: "Bulgarian Citizenship Tutor", Version: internal.Version}, &mcp.ServerOptions{Instructions: CitizenshipInstructions})
-	addCitizenshipStudyTools(server, t)
-	addCitizenshipExamTools(server, t)
-	addVocabularyTools(server, &tools{nb: bgtutor.NewNotebook(filepath.Join(dataDir, "vocabulary", "saved.json"), bgtutor.NewLibrary(filepath.Join(dataDir, "episodes")))})
-	addMistakeTools(server, dataDir)
+	info := &mcp.Implementation{Name: "bulgarian-conversation-tutor", Title: "Everyday Bulgarian", Version: internal.Version}
+	instructions := conversationInstructions
+	if mode == "citizenship" {
+		info.Name = "bulgarian-citizenship-tutor"
+		info.Title = "Bulgarian Citizenship Tutor"
+		instructions = "For everyday conversation or role-play, skip the curriculum and follow Everyday Bulgarian. For podcasts use list_episodes and get_paragraph. Otherwise follow the citizenship lesson.\n" + conversationInstructions + "\n" + CitizenshipInstructions
+	}
+	server := mcp.NewServer(info, &mcp.ServerOptions{Instructions: instructions})
+	episodes := bgtutor.NewLibrary(filepath.Join(dataDir, "episodes"))
+	shared := &tools{lib: episodes, nb: bgtutor.NewNotebook(filepath.Join(dataDir, "vocabulary", "saved.json"), episodes)}
+	if mode == "citizenship" {
+		addCitizenshipStudyTools(server, t)
+		addCitizenshipExamTools(server, t)
+		addPodcastTools(server, shared)
+	}
+	addVocabularyTools(server, shared)
+	log := addMistakeTools(server, dataDir)
+	addConversations(server, dataDir, shared.nb, log)
+	addStudySync(server, t)
 	return server
 }
 
-func addCitizenshipStudyTools(s *mcp.Server, t *citizenshipTools) {
+func addStudySync(s *mcp.Server, t *citizenshipTools) {
 	mcp.AddTool(s, &mcp.Tool{Name: "sync_study_progress", Description: "Read daily active study seconds and latest checkpoint with empty arguments. Only the app timer supplies cumulative device counters and resume points. Never estimate or invent time.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true}}, t.syncStudy)
+}
+func addCitizenshipStudyTools(s *mcp.Server, t *citizenshipTools) {
 	mcp.AddTool(s, &mcp.Tool{Name: "list_citizenship_materials", Description: "List all citizenship study documents and validated practice/official sample tests. IDs are relative paths without extensions.", Annotations: readOnly()}, t.listMaterials)
 	mcp.AddTool(s, &mcp.Tool{Name: "get_citizenship_plan", Description: "Get the curriculum, complete section coverage and saved mock scores/weak topics. Resume unseen/review sections; sources are provenance.", Annotations: readOnly()}, t.plan)
 	mcp.AddTool(s, &mcp.Tool{Name: "get_citizenship_lesson", Description: "Retrieve one study/guide section for active recall drills. Does not expose exam files or their answer keys.", Annotations: readOnly()}, t.lesson)

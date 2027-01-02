@@ -11,9 +11,9 @@ import (
 
 type mistakeTools struct{ log *bgtutor.MistakeLog }
 
-// addMistakeTools registers the mistake log for either mode. The log sits next to
-// the vocabulary notebook, so both modes share it and one Git ignore rule covers both.
-func addMistakeTools(s *mcp.Server, dataDir string) {
+// addMistakeTools registers the mistake log for all modes. The log sits next to
+// the vocabulary notebook, so all modes share it and one Git ignore rule covers both.
+func addMistakeTools(s *mcp.Server, dataDir string) *bgtutor.MistakeLog {
 	t := &mistakeTools{log: bgtutor.NewMistakeLog(filepath.Join(dataDir, "vocabulary", "mistakes.json"))}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "log_mistake",
@@ -48,6 +48,7 @@ func addMistakeTools(s *mcp.Server, dataDir string) {
 			"learner asks for it or says they were misheard.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true)},
 	}, t.delete)
+	return t.log
 }
 
 type logMistakeIn struct {

@@ -61,7 +61,7 @@ func TestCitizenshipLiveClassOverHTTP(t *testing.T) {
 		}
 	}
 	tools, err := session.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 19 {
+	if err != nil || len(tools.Tools) != 30 {
 		t.Fatalf("tools: %+v %v", tools, err)
 	}
 	catalog, isErr := call(t, session, "list_citizenship_materials", nil)
