@@ -17,6 +17,8 @@ type HTTPOptions struct {
 	// connector UIs only accept a URL). Empty disables auth, which is only
 	// sensible when listening on localhost.
 	Token string
+	// UsagePath enables the separate, authenticated client usage endpoint.
+	UsagePath string
 	// Logger receives diagnostics from the MCP transport.
 	Logger *slog.Logger
 	// AccessLogger records every HTTP request without headers, query strings,
@@ -56,6 +58,10 @@ func Handler(server *mcp.Server, opts HTTPOptions) http.Handler {
 		h = requireToken(opts.Token, h)
 	}
 	mux.Handle("/mcp", h)
+	if opts.Token != "" && opts.UsagePath != "" {
+		meter := usageHandler(opts.UsagePath)
+		mux.Handle("POST /usage", requireToken(opts.Token, http.NewCrossOriginProtection().Handler(meter)))
+	}
 	return logHTTPRequests(opts.AccessLogger, mux)
 }
 

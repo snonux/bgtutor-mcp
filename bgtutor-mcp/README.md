@@ -176,8 +176,8 @@ lesson content do not appear in the logs.
 ## Container image
 
 ```bash
-docker build -t bgtutor:0.31.1 ..   # Dockerfile lives one directory up
-docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.31.1
+docker build -t bgtutor:0.32.0 ..   # Dockerfile lives one directory up
+docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.32.0
 ```
 
 Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
@@ -204,10 +204,24 @@ From the repository root, build the race-test target before publishing an image.
 
 ```sh
 podman build --target test -t bgtutor-runtime-tests .
-podman build --target runtime -t bgtutor:0.31.1 .
+podman build --target runtime -t bgtutor:0.32.0 .
 ```
 
 The test target requires only the two checked-in sample-episode JSON fixtures;
 .dockerignore keeps learner notebooks, prepared libraries and credentials out
 of the build context. A runtime image's nonroot default does not override an
 orchestrator's explicit securityContext; verify the deployed UID separately.
+
+## Shared client usage
+
+In citizenship mode with a token, the apps use authenticated `POST /usage`
+outside the model's MCP tool list. Each installation sends a random ID and
+its cumulative daily token count, estimated USD cost and completeness flag.
+The response contains the other devices' totals by date. This single-learner
+service shares one ledger among holders of the server token.
+
+The single server process serializes writes to
+`citizenship-progress/api-usage.json` with private file permissions. Each sync
+keeps the most recent 38 days plus today and permits tomorrow for time zone
+differences. Retries keep the highest counts for each day and installation.
+The OpenAI key and conversations are never part of these requests.

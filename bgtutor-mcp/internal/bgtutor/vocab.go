@@ -343,6 +343,10 @@ func (n *Notebook) write(f *vocabFile) error {
 // WriteJSONAtomic writes v as indented JSON via a temp file and rename, so a
 // crash never leaves a half-written file behind.
 func WriteJSONAtomic(path string, v any) error {
+	return writeJSONAtomic(path, v, 0644)
+}
+
+func writeJSONAtomic(path string, v any, mode os.FileMode) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -350,10 +354,8 @@ func WriteJSONAtomic(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	// CreateTemp makes the file 0600; keep the mode of the file being
-	// replaced (or 0644 for a new one) so e.g. publishing an episode doesn't
-	// leave meta.json unreadable to a server running as another user.
-	mode := os.FileMode(0o644)
+	// Preserve existing permissions. New public episodes and private ledgers
+	// use different defaults.
 	if st, err := os.Stat(path); err == nil {
 		mode = st.Mode().Perm()
 	}

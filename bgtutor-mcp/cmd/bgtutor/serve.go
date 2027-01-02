@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -50,9 +51,13 @@ func newHTTPServer(dataDir, addr, token, mode string) (*http.Server, error) {
 	// through a separate access logger, so normal traffic is visible in pod logs.
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	accessLogger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	opts := mcpserver.HTTPOptions{Token: token, Logger: logger, AccessLogger: accessLogger}
+	if mode == "citizenship" {
+		opts.UsagePath = filepath.Join(dataDir, "citizenship-progress", "api-usage.json")
+	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mcpserver.Handler(server, mcpserver.HTTPOptions{Token: token, Logger: logger, AccessLogger: accessLogger}),
+		Handler:           mcpserver.Handler(server, opts),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	return srv, nil
