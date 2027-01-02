@@ -68,4 +68,6 @@ Run Go commands inside `bgtutor-mcp/` and Flutter commands in the relevant
 Flutter directory. Build the server container from the repository root.
 Server releases use `vX.Y.Z` and Android releases use `android-vX.Y.Z`.
 
+[Quality audit and end-to-end results, 2 January 2027](docs/quality-audit-2027-01-02.md)
+
 [MIT license](LICENSE)
