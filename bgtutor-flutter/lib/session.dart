@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import 'usage.dart';
 import 'echo.dart';
+import 'lesson_audio.dart';
 import 'speech.dart';
 
 import 'package:record/record.dart';
@@ -196,18 +197,34 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> stopHandsFree() async {
+  void _microphoneLost() {
+    if (!handsFree || _disposed) return;
+    unawaited(
+      stopHandsFree(
+        warning: 'Microphone interrupted. Check your audio device and restart hands-free.',
+      ),
+    );
+  }
+
+  Future<void> stopHandsFree({String? warning}) async {
     if (!handsFree) return;
     _disable();
+    level = 0;
     _voice.detection(false);
     _voice.discard();
-    if (phase == Phase.listening) {
-      _phase(Phase.switching);
+    final listening = phase == Phase.listening;
+    if (listening) _phase(Phase.switching);
+    try {
       await _closeMic();
-      _phase(Phase.ready);
+    } catch (_) {
+      warning = 'Could not close the microphone. Check your audio device.';
+    }
+    if (phase == Phase.ended) return;
+    if (listening) {
+      _phase(Phase.ready, warning);
     } else {
-      await _closeMic();
       if (phase == Phase.speaking && _background) await silence();
+      if (warning != null) error = warning;
       if (!_disposed) notifyListeners();
     }
   }
@@ -479,7 +496,10 @@ class Session extends ChangeNotifier {
           await _speaker.play(DeviceFileSource(file.path));
         }
       } else {
-        await _speaker.play(BytesSource(bytes, mimeType: 'audio/wav'));
+        await _speaker.play(
+          BytesSource(bytes, mimeType: 'audio/wav'),
+          ctx: playbackContext(handsFree),
+        );
       }
     } catch (_) {
       _phase(
@@ -554,18 +574,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _openMic({required bool automatic, bool held = false}) async {
-    final stream = await _mic.startStream(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: Voice.rate,
-        numChannels: 1,
-        androidConfig: AndroidRecordConfig(
-          audioSource: AndroidAudioSource.voiceCommunication,
-        ),
-        echoCancel: true,
-        noiseSuppress: true,
-      ),
-    );
+    final stream = await _mic.startStream(recordingConfig(automatic));
     if (phase != Phase.switching ||
         automatic != handsFree ||
         (held && !holdingSpace) ||
@@ -578,10 +587,12 @@ class Session extends ChangeNotifier {
     speechDetected = false;
     if (automatic) _voice.detection(true);
     _phase(automatic ? Phase.ready : Phase.listening);
-    _input = stream.listen(
-      _chunk,
-      onError: (_) => _end('Microphone disconnected.'),
-    );
+    _input = automatic
+        ? monitorMicrophone(stream, _chunk, _microphoneLost)
+        : stream.listen(
+            _chunk,
+            onError: (_) => _end('Microphone disconnected.'),
+          );
     if (!automatic) _timer = Timer(const Duration(seconds: 45), finish);
   }
 

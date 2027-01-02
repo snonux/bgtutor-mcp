@@ -94,7 +94,10 @@ Tap skip or press Space to interrupt manually in this mode.
 
 On Android allow microphone and notification access. You can lock the screen
 and stop hands-free mode from the notification. Unlock to approve any changes
-to f3s. Leaving the lesson ends the session.
+to f3s. If you disconnect a headset, Android can switch to the phone mic.
+Short interruptions resume automatically when audio focus returns. If the
+recorder disconnects or delivers no data for eight seconds, restart
+hands-free in the same lesson. Leaving the lesson ends the session.
 
 ## API usage
 
