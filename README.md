@@ -11,7 +11,7 @@ in hands-free mode.
 
 <p>
   <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="30%" alt="Bulgarian lesson and live captions">
-  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="30%" alt="Grammar lessons in the study library">
+  <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="30%" alt="Everyday Bulgarian scenarios, correction styles and walking mode">
   <img src="bgtutor-android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="30%" alt="Starting hands-free conversation">
 </p>
 

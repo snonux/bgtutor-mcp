@@ -36,7 +36,11 @@ class Demo extends Tutor {
   Future<Json> tool(String name, [Json arguments = const {}]) async {
     if (name == 'list_scenarios') {
       return {
-        'scenarios': [scene('taxi'), scene('bus')],
+        'scenarios': [
+          scene('taxi'),
+          for (int i = 1; i < 30; i++) scene('train $i'),
+          scene('bus'),
+        ],
       };
     }
     if (name == 'get_conversation_stats') {
@@ -143,6 +147,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Just talk'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(find.text('bus').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(find.text('taxi').hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
@@ -156,6 +166,8 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(920, 780));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'taxi');
     await tester.pumpAndSettle();

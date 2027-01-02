@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'conversation.dart';
@@ -169,7 +170,13 @@ class _EverydayPageState extends State<EverydayPage> {
       Cmd.level: () => setState(() => level = next(levels, level)),
       Cmd.correction: () =>
           setState(() => correction = next(corrections.keys, correction)),
-      Cmd.filter: field.requestFocus,
+      Cmd.filter: () {
+        field.requestFocus();
+        final ctx = field.context;
+        if (ctx != null) {
+          Scrollable.ensureVisible(ctx, alignment: .3);
+        }
+      },
       Cmd.reset: () {
         search.clear();
         filter('');
@@ -213,6 +220,8 @@ class _EverydayPageState extends State<EverydayPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView(
+                // Keep all 30 scene keys mounted so Home and End can scroll to them.
+                scrollCacheExtent: const ScrollCacheExtent.pixels(50000),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
                   if (busy) const LinearProgressIndicator(),
