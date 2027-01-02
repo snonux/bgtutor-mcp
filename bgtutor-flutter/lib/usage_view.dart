@@ -4,8 +4,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'usage.dart';
 import 'keys.dart';
 
-void showUsage(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _Details());
+void showUsage(BuildContext context) {
+  usage.sync();
+  showDialog<void>(context: context, builder: (_) => const _Details());
+}
 
 String money(double value) =>
     '\$${value.toStringAsFixed(value > 0 && value < .01 ? 4 : 2)}';
@@ -20,7 +22,7 @@ class UsageButton extends StatelessWidget {
       return TextButton.icon(
         icon: const Icon(Icons.data_usage, size: 17),
         label: Text(
-          'Monthly API · ~${money(spent.usd)} used${spent.partial || !usage.saved ? "*" : ""}',
+          'Monthly API · ${usage.lastSync == null ? "local" : "f3s"} · ~${money(spent.usd)}${spent.partial || !usage.saved || usage.syncFailed ? "*" : ""}',
         ),
         onPressed: () => showUsage(context),
       );
@@ -95,7 +97,11 @@ class _DetailsState extends State<_Details> {
           Cmd.save: save,
         },
         child: AlertDialog(
-          title: const Text('API usage · this device'),
+          title: Text(
+            usage.lastSync == null
+                ? 'API usage · this device'
+                : 'API usage · shared on f3s',
+          ),
           scrollable: true,
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,8 +116,18 @@ class _DetailsState extends State<_Details> {
                 ),
               Text('Resets on ${date(period.end)} (local time)'),
               const SizedBox(height: 12),
-              Text(
-                'BG Tutor estimates voice and transcription costs here since ${usage.since}. Other devices and apps are excluded. Your budget is a guide only.',
+              if (usage.lastSync case final synced?)
+                Text(
+                  'Includes BG Tutor devices synced by ${TimeOfDay.fromDateTime(synced).format(context)}. Local tracking began ${usage.since}.',
+                )
+              else
+                Text('Local BG Tutor estimates since ${usage.since}.'),
+              if (usage.syncFailed)
+                const Text(
+                  'Sync unavailable. Other devices may be missing or out of date.',
+                ),
+              const Text(
+                'Estimates exclude other apps. Your budget and reset day apply on this device.',
               ),
               if (total.partial) const Text('Some usage details were missing.'),
               if (!usage.saved)

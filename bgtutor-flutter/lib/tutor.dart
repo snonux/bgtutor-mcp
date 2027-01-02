@@ -93,10 +93,29 @@ class Tutor {
   final http.Client client;
   // The standalone Dart checks also initialize MCP without a Flutter engine.
   // The handshake test compares this version with all three manifests.
-  static const clientVersion = '0.2.4';
+  static const clientVersion = '0.2.5';
   static const host = 'bgtutor-mcp.f3s.buetow.org';
   int _id = 0;
   String version = '';
+
+  // Keep the usage ledger out of tool schemas and lesson content.
+  Future<Json> syncUsage(String device, Json days) async {
+    final request = http.Request('POST', endpoint.replace(path: '/usage'))
+      ..followRedirects = false
+      ..headers.addAll({
+        'Authorization': 'Bearer ${access.token}',
+        'Content-Type': 'application/json',
+      })
+      ..body = jsonEncode({'device': device, 'days': days});
+    final result = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 10));
+    if (result.statusCode != 200) {
+      throw const Problem('Usage sync unavailable.');
+    }
+    return jsonDecode(result.body)['others'] as Json;
+  }
 
   Future<Json> _call(
     String method,

@@ -102,16 +102,26 @@ hands-free in the same lesson. Leaving the lesson ends the session.
 
 ## API usage
 
-Tap **Monthly API** on either platform to see estimated spending and Realtime
-tokens since tracking began on this device. Enter an optional USD budget and
-reset day to see the estimate remaining. Reset happens at local midnight on that
-day, or the last day of a shorter month. The app keeps daily totals locally
-across sessions and API keys. Reinstalling or clearing storage resets them.
+After upgrading each device, connect to f3s once to include its existing
+daily totals. **Monthly API** shows **f3s** for a shared estimate and
+**local** before the first successful sync. Opening the panel refreshes the
+estimate. The app also syncs on connection, after usage events and once per
+minute while connected. An asterisk flags incomplete or stale results.
+
+BG Tutor sends a random installation ID, dates, estimated USD costs, token
+counts and completeness flags to the authenticated `/usage` endpoint. Each
+installation contributes its own daily totals across API keys. The server
+keeps recent totals when a device is offline or uninstalled. No OpenAI key,
+transcript or audio is included in these requests.
+
+Enter an optional USD budget and reset day on each device. Use the same day
+and time zone to compare periods. Reset happens at local midnight on that
+day, or the last day of a shorter month.
 
 The estimate uses [Realtime token prices](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
 including cached input and intermediate tool rounds, plus
 [transcription duration](https://developers.openai.com/api/docs/models/gpt-realtime-whisper).
-Pricing changes, missing events and usage outside this device can affect the
+Pricing changes, missing events and usage outside the synced clients can affect the
 difference from your bill. The budget does not cap spending. Check
 [OpenAI billing](https://platform.openai.com/settings/organization/billing/overview)
 for the account balance and actual grant expiration.

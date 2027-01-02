@@ -142,6 +142,7 @@ class _ConnectState extends State<Connect> {
         token.clear();
         key.clear();
       }
+      usage.connect(tutor);
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ProviderScope(
@@ -157,6 +158,7 @@ class _ConnectState extends State<Connect> {
     } catch (_) {
       error = 'Could not connect. Check f3s availability and your connection.';
     } finally {
+      usage.disconnect();
       client.close();
       if (mounted) setState(() => busy = false);
     }

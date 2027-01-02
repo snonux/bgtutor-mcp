@@ -1,7 +1,7 @@
 # BG Tutor for Android
 
 [Install via F-Droid](https://github.com/snonux/fdroid#add-it-to-your-phone) ·
-[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.4) ·
+[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.5) ·
 [Usage, privacy and credentials](../bgtutor-flutter/)
 
 For a recent ARM phone choose the arm64-v8a APK. A prototype signed with
@@ -55,7 +55,7 @@ then merge to main. Dispatch the [Android workflow](../.github/workflows/android
 with the matching tag. For example, from this repo in fish
 
 ```fish
-gh workflow run android-release.yml --ref main -f tag=android-v0.2.4
+gh workflow run android-release.yml --ref main -f tag=android-v0.2.5
 ```
 
 The workflow creates the tag, builds signed APKs for three ABIs and attaches

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -48,6 +49,13 @@ double estimate(Json data, {SpeechModel model = Speech.defaultModel}) {
 class Usage extends ChangeNotifier {
   static const _key = 'bgTutor.usage.v1';
   final _days = <String, dynamic>{};
+  Json _others = {};
+  String? _device;
+  Tutor? _tutor;
+  Timer? _timer;
+  int _revision = 0;
+  bool syncFailed = false;
+  DateTime? lastSync;
   SharedPreferences? _prefs;
   int renewal = 1;
   double? budget;
@@ -57,11 +65,22 @@ class Usage extends ChangeNotifier {
   Future<void> load() async {
     try {
       final prefs = _prefs = await SharedPreferences.getInstance();
+      const idKey = 'bgTutor.installation.v1';
+      _device = prefs.getString(idKey);
+      if (_device == null) {
+        final random = Random.secure();
+        final id = List.generate(
+          32,
+          (_) => random.nextInt(16).toRadixString(16),
+        ).join();
+        // Never upload a snapshot unless its identity survives a restart.
+        if (await prefs.setString(idKey, id)) _device = id;
+      }
       final raw = prefs.getString(_key);
       if (raw == null) return;
       final data = jsonDecode(raw) as Json;
       renewal = data['renewal'];
-      budget = data['budget'];
+      budget = (data['budget'] as num?)?.toDouble();
       since = data['since'];
       _days.addAll(data['days']);
     } catch (_) {
@@ -69,14 +88,65 @@ class Usage extends ChangeNotifier {
     }
   }
 
+  void connect(Tutor tutor) {
+    disconnect();
+    _tutor = tutor;
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => sync());
+    unawaited(sync());
+  }
+
+  void disconnect() {
+    _revision++;
+    _timer?.cancel();
+    _tutor = null;
+    _others = {};
+    lastSync = null;
+    syncFailed = false;
+  }
+
+  Future<void> sync() async {
+    final tutor = _tutor;
+    final device = _device;
+    if (tutor == null) return;
+    final revision = ++_revision;
+    try {
+      if (device == null) throw StateError('No persistent installation ID');
+      final others = await tutor.syncUsage(device, _days);
+      if (revision != _revision) return;
+      for (final entry in others.entries) {
+        final day = entry.value;
+        if (DateTime.tryParse(entry.key) == null ||
+            day is! Json ||
+            day['usd'] is! num ||
+            day['tokens'] is! int ||
+            day['partial'] is! bool) {
+          throw const FormatException();
+        }
+      }
+      _others = others;
+      lastSync = DateTime.now();
+      syncFailed = false;
+    } catch (_) {
+      if (revision != _revision) return;
+      syncFailed = true;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    disconnect();
+    super.dispose();
+  }
+
   ({double usd, int tokens, bool partial}) total(DateTime now) {
     final period = cycle(now, renewal);
     var usd = 0.0, tokens = 0;
     var partial = false;
-    for (final entry in _days.entries) {
+    for (final entry in _days.entries.followedBy(_others.entries)) {
       final day = DateTime.parse(entry.key);
       if (day.isBefore(period.start) || !day.isBefore(period.end)) continue;
-      usd += entry.value['usd'] as double;
+      usd += (entry.value['usd'] as num).toDouble();
       tokens += entry.value['tokens'] as int;
       partial |= entry.value['partial'] == true;
     }
@@ -105,7 +175,7 @@ class Usage extends ChangeNotifier {
       (k, _) =>
           DateTime.parse(k).isBefore(now.subtract(const Duration(days: 35))),
     );
-    _save();
+    unawaited(_save().then((_) => sync()));
   }
 
   void configure(double? amount, int day) {

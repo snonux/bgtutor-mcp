@@ -5,7 +5,7 @@ review grammar, or take a mock exam. The tutor speaks Bulgarian unless you
 request English. Follow the captions, ask for a hint or interrupt by speaking
 in hands-free mode.
 
-[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.4) ·
+[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.5) ·
 [Add Paul's F-Droid repository](https://fdroid.link/#https://snonux.github.io/fdroid/repo?fingerprint=04B05FB0565543E058372B867B3D3A699D9D668388CE670478EDD4116D736DF7) ·
 [Linux setup](bgtutor-linux/) · [Voice and privacy guide](bgtutor-flutter/)
 
@@ -19,7 +19,7 @@ in hands-free mode.
 
 The voice apps require a personal token for the private f3s citizenship server
 and an OpenAI API key with credits or billing enabled. Voice, typed answers
-and lesson context go to OpenAI. The monthly API estimate covers this device.
+and lesson context go to OpenAI. The monthly API estimate combines synced BG Tutor usage across devices.
 The app asks before making changes to your learning record.
 
 1. Install **BG Tutor** from the [F-Droid repository](https://github.com/snonux/fdroid#add-it-to-your-phone)

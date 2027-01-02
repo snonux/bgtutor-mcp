@@ -1,9 +1,71 @@
+import 'dart:convert';
+
+import 'package:bg_tutor/tutor.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:bg_tutor/speech.dart';
 import 'package:bg_tutor/usage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test(
+    'Existing local totals sync once per device and survive offline refresh',
+    () async {
+      final now = DateTime.now();
+      final day = date(now);
+      SharedPreferences.setMockInitialValues({
+        'bgTutor.usage.v1': jsonEncode({
+          'days': {
+            day: {'tokens': 80, 'usd': .35, 'partial': false},
+          },
+          'since': day,
+          'budget': 5,
+          'renewal': 1,
+        }),
+      });
+      final ids = <String>{};
+      var online = true;
+      final client = MockClient((req) async {
+        expect(req.url.path, '/usage');
+        expect(req.headers['Authorization'], 'Bearer f3s-token');
+        expect(req.followRedirects, false);
+        expect(req.body, isNot(contains('openai-key')));
+        final snapshot = jsonDecode(req.body);
+        ids.add(snapshot['device']);
+        expect(snapshot['days'][day]['tokens'], 80);
+        expect(snapshot.keys, unorderedEquals(['device', 'days']));
+        if (!online) return http.Response('', 503);
+        return http.Response(
+          jsonEncode({
+            'others': {
+              day: {'usd': 1, 'tokens': 20, 'partial': true},
+            },
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      for (var i = 0; i < 2; i++) {
+        final meter = Usage();
+        addTearDown(meter.dispose);
+        await meter.load();
+        expect(meter.total(now).tokens, 80);
+        online = true;
+        meter.connect(Tutor(const Access('f3s-token', 'openai-key'), client));
+        await meter.sync();
+        expect(meter.total(now), (usd: 1.35, tokens: 100, partial: true));
+        online = false;
+        await meter.sync();
+        expect(meter.syncFailed, isTrue);
+        expect(meter.total(now).tokens, 100);
+        meter.disconnect();
+        expect(meter.total(now).tokens, 80);
+      }
+      expect(ids.single, matches(RegExp(r'^[0-9a-f]{32}$')));
+    },
+  );
+
   test('Billing day rolls across years and short months', () {
     expect(cycle(DateTime(2027, 1, 1), 31).start, DateTime(2026, 12, 31));
     final period = cycle(DateTime(2028, 2, 29), 31);
