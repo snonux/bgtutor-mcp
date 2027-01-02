@@ -18,7 +18,7 @@ The Go server supports Bulgarian podcast lessons and citizenship practice. The b
 - Validate citizenship assets: `go run ./cmd/bgtutor validate --mode citizenship --data-dir ../../bgtutor-assets`.
 - Validate episodes: `go run ./cmd/bgtutor validate`.
 - Run locally: `go run ./cmd/bgtutor serve`.
-- Build container: `docker build -t bgtutor:0.32.0 .` (from the checkout root).
+- Build container: `docker build -t bgtutor:0.33.0 .` (from the checkout root).
 
 The default library is `data/`; override it with `--data-dir` or
 `BGTUTOR_DATA_DIR`. Set `BGTUTOR_TOKEN` to listen beyond localhost.

@@ -1,4 +1,4 @@
 package internal
 
 // Version is shared by the CLI and both MCP tutor modes.
-const Version = "0.32.0"
+const Version = "0.33.0"

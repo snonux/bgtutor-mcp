@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"git.buetow.org/bgtutor-mcp/internal/bgtutor"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -60,7 +61,7 @@ func TestCitizenshipLiveClassOverHTTP(t *testing.T) {
 		}
 	}
 	tools, err := session.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 18 {
+	if err != nil || len(tools.Tools) != 19 {
 		t.Fatalf("tools: %+v %v", tools, err)
 	}
 	catalog, isErr := call(t, session, "list_citizenship_materials", nil)
@@ -129,5 +130,31 @@ func TestModesAndMissingCitizenshipAssets(t *testing.T) {
 	out, isErr := call(t, session, "list_citizenship_materials", nil)
 	if !isErr || !strings.Contains(out["error"].(string), "bgtutor-assets") {
 		t.Fatalf("missing assets: %v", out)
+	}
+}
+
+func TestStudySyncOverMCP(t *testing.T) {
+	dir := citizenshipData(t)
+	client := citizenshipConnect(t, dir)
+	day := time.Now().Format(time.DateOnly)
+	first := map[string]any{"device": strings.Repeat("a", 32), "seconds": map[string]int{day: 80},
+		"resume": map[string]any{"material_id": "lesson", "index": 1, "updated_ms": time.Now().UnixMilli(), "turns": 2, "status": "awaiting_answer", "prompt": "Как се казвате?"}}
+	for range 2 {
+		if _, bad := call(t, client, "sync_study_progress", first); bad {
+			t.Fatal("sync failed")
+		}
+	}
+	second := map[string]any{"device": strings.Repeat("b", 32), "seconds": map[string]int{day: 40}}
+	if _, bad := call(t, client, "sync_study_progress", second); bad {
+		t.Fatal("second device")
+	}
+	client = citizenshipConnect(t, dir)
+	got, bad := call(t, client, "sync_study_progress", nil)
+	if bad || got["seconds"].(map[string]any)[day] != float64(120) {
+		t.Fatalf("study history: %v", got)
+	}
+	plan, bad := call(t, client, "get_citizenship_plan", nil)
+	if bad || plan["resume"].(map[string]any)["prompt"] != "Как се казвате?" || plan["sections"].([]any)[0].(map[string]any)["status"] != "unseen" {
+		t.Fatal("resume and assessments must stay independent")
 	}
 }

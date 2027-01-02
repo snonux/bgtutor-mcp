@@ -166,7 +166,7 @@ speaks again is set by the voice app, not by this server.
 
 The vocabulary notebook is `<data-dir>/vocabulary/saved.json` and the mistake log
 is `<data-dir>/vocabulary/mistakes.json`. Citizenship progress is
-`<data-dir>/citizenship-progress/saved.json`. All are personal learner data and should be git-ignored.
+`<data-dir>/citizenship-progress/saved.json`. [Study time and automatic checkpoints](CITIZENSHIP.md#automatic-checkpoints) use `citizenship-progress/study.json`. All are personal learner data and should be git-ignored.
 
 The server logs every HTTP request to stderr, including health checks and
 rejected requests. Each access log has the method, path, status, duration, and
@@ -176,8 +176,8 @@ lesson content do not appear in the logs.
 ## Container image
 
 ```bash
-docker build -t bgtutor:0.32.0 ..   # Dockerfile lives one directory up
-docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.32.0
+docker build -t bgtutor:0.33.0 ..   # Dockerfile lives one directory up
+docker run -e BGTUTOR_TOKEN=... -v $PWD/data:/data -p 8080:8080 bgtutor:0.33.0
 ```
 
 Set `BGTUTOR_MODE=citizenship` and mount the assets repo at `/data` for citizenship
@@ -204,7 +204,7 @@ From the repository root, build the race-test target before publishing an image.
 
 ```sh
 podman build --target test -t bgtutor-runtime-tests .
-podman build --target runtime -t bgtutor:0.32.0 .
+podman build --target runtime -t bgtutor:0.33.0 .
 ```
 
 The test target requires only the two checked-in sample-episode JSON fixtures;

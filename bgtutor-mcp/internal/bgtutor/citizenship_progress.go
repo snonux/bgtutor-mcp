@@ -48,6 +48,7 @@ type CitizenshipPlanSection struct {
 
 // CitizenshipPlan combines a complete coverage checklist and latest mock results.
 type CitizenshipPlan struct {
+	Resume   *StudyCheckpoint          `json:"resume,omitempty"`
 	Phases   []string                  `json:"phases"`
 	Sections []CitizenshipPlanSection  `json:"sections"`
 	Mastered int                       `json:"mastered_sections"`

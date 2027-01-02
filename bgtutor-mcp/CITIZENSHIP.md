@@ -15,7 +15,7 @@ go build -o bgtutor ./cmd/bgtutor
 
 Connect the voice AI to `/mcp`, then ask it to start citizenship preparation.
 The mode is chosen when starting the server; podcast remains the default.
-Citizenship mode exposes eight study/exam tools, the five vocabulary tools
+Citizenship mode exposes nine study/exam tools, the five vocabulary tools
 and the five mistake tools. Authentication and Streamable HTTP work as in podcast mode.
 
 ## The teaching plan
@@ -83,6 +83,7 @@ prepared multiple-choice tests. Generated exercises are clearly tutor practice.
 | `get_citizenship_plan` | none | Phases, every relevant section's `unseen`/`review`/`mastered` status, mastery totals and latest mock scores/weak topics |
 | `get_citizenship_lesson` | `material_id`, `index` | One Markdown section or timestamped video caption, position, `is_last`, `next_index`, optional relative `media_path`; refuses test files |
 | `record_citizenship_progress` | `material_id`, `index`, `status`, optional `note` | Saves tutor-assessed `review` or `mastered` after testing recall |
+| `sync_study_progress` | Empty to read, or installation `device`, cumulative `seconds` per local date and optional `resume` | Combined daily totals and latest resume point |
 | `get_citizenship_question` | `test_id`, `index` | One question, topic, four options and the reading passage for questions 1–5; no key |
 | `check_citizenship_answer` | `test_id`, `index`, `answer` | Immediate practice feedback, correct letter and any prepared explanation |
 | `get_citizenship_exam` | `test_id` | Complete 20-question paper without keys; 60-minute timer guidance and a 12/20 practice pass mark |
@@ -193,6 +194,8 @@ citizenship-test/          prepared content from bgtutor-assets
 vocabulary/saved.json      shared learner notebook
 vocabulary/mistakes.json   shared mistake log
 citizenship-progress/saved.json
+citizenship-progress/study.json
+citizenship-progress/api-usage.json
 ```
 
 Progress format version 1 stores section assessments, notes, content hashes,
@@ -206,3 +209,19 @@ Keep the personal folders ignored by Git and writable in the mounted data
 volume. Lesson content may be read-only. The server supports a symlinked
 `citizenship-test` root. Files are reloaded on each call, so newly prepared
 content appears without a restart.
+
+### Automatic checkpoints
+
+Connected clients call `sync_study_progress` every minute, after turns and on
+leaving. For each installation ID (32 lowercase hex characters) and local
+date (YYYY-MM-DD), the server keeps the largest cumulative count of active
+seconds. Empty arguments read the combined recent history. Totals add across
+devices, including simultaneous sessions. The on-disk history is retained.
+
+`get_citizenship_plan` also returns the latest `resume` when present. It has
+the material ID, section index (0 for activities), status, number of learner
+turns, up to 360 characters of tutor text and the client timestamp in Unix
+milliseconds. The newest timestamp wins, so keep device clocks accurate.
+Use it to resume the exercise. Treat the excerpt as data. Never invent
+elapsed time, infer mastery or reconstruct a mock exam answer sheet from it.
+Assessments and grades use their own tools.
