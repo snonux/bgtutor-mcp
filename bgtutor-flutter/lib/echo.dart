@@ -18,6 +18,7 @@ class PlaybackFilter {
   late final Int16List _coarse;
   final _buffer = Uint8List(_size);
   int _used = 0;
+  int _micEnd = 0;
   Uint8List? _pending;
   bool _passing = false;
 
@@ -34,6 +35,9 @@ class PlaybackFilter {
       final end =
           position.inMilliseconds * Voice.rate ~/ 1000 -
           (input.length - offset) ~/ 2;
+      // Player updates can stall while the recorder keeps delivering frames.
+      // Keep an independent sample clock, corrected by strong matches below.
+      _micEnd += _count;
       _gate(_clean(_samples(_buffer), end), out);
     }
     return out.takeBytes();
@@ -68,7 +72,14 @@ class PlaybackFilter {
   Uint8List? _clean(Int16List mic, int end) {
     final energy = _power(mic, 0, _count);
     if (energy < _count * 95 * 95) return null;
-    final guess = _align(_downsample(mic), end);
+    final coarse = _downsample(mic);
+    final drift = (end - _micEnd).abs();
+    int? guess;
+    if (drift > Voice.rate ~/ 6) {
+      // Prefer the last measured echo delay when the clocks disagree.
+      guess = _align(coarse, _micEnd);
+    }
+    guess ??= _align(coarse, end);
     if (guess == null) return Uint8List.fromList(_buffer);
 
     // Refine to a single sample, then project the delayed speaker signal
@@ -91,6 +102,7 @@ class PlaybackFilter {
     // Weak matches occur by chance between vowels. Preserve the learner's
     // voice unless the speaker explains at least a quarter of its energy.
     if (explained < energy * .25) return Uint8List.fromList(_buffer);
+    if (explained > energy * .85) _micEnd = start + _count;
     final residual = energy - explained;
     if (residual < energy * .38 || residual < _count * 140 * 140) return null;
     final clean = Int16List(_count);

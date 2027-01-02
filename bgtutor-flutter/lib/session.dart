@@ -101,8 +101,16 @@ class ManualTurn {
   bool _signal = false;
   void add(Uint8List pcm) {
     _bytes += pcm.length;
-    // Only reject digital silence. A volume threshold would discard quiet voices.
-    _signal = _signal || pcm.any((byte) => byte != 0);
+    // Some devices emit tiny signed samples even with the microphone muted.
+    // 16 PCM units is about -66 dBFS, far below the playback echo gate.
+    if (_signal) return;
+    final samples = ByteData.sublistView(pcm);
+    for (var i = 0; i + 1 < pcm.length; i += 2) {
+      if (samples.getInt16(i, Endian.little).abs() > 16) {
+        _signal = true;
+        break;
+      }
+    }
   }
 
   String? get problem {

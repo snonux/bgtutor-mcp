@@ -14,7 +14,7 @@ Int16List sample(String speaker) {
 double power(Int16List audio) =>
     audio.fold<double>(0, (sum, x) => sum + x * x) / audio.length;
 
-Int16List feed(Int16List reference, Int16List mic) {
+Int16List feed(Int16List reference, Int16List mic, {bool stalled = false}) {
   final filter = PlaybackFilter(
     Uint8List.view(
       reference.buffer,
@@ -31,7 +31,7 @@ Int16List feed(Int16List reference, Int16List mic) {
     result.add(
       filter.process(
         Uint8List.sublistView(bytes, i, end),
-        Duration(milliseconds: ms ~/ 60 * 60),
+        Duration(milliseconds: stalled ? 0 : ms ~/ 60 * 60),
       ),
     );
   }
@@ -65,6 +65,18 @@ void main() {
     final filtered = feed(reference, mic);
     expect(power(filtered), greaterThan(power(learner) * .12));
     expect(power(feed(reference, learner)), greaterThan(power(learner) * .75));
+    expect(
+      power(feed(reference, mic, stalled: true)),
+      greaterThan(power(learner) * .12),
+    );
+  });
+
+  test('A delayed player clock cannot let the speaker interrupt itself', () {
+    final reference = sample('marin');
+    final mic = Int16List(reference.length + 4800);
+    mic.setAll(2400, reference);
+    final result = feed(reference, mic, stalled: true);
+    expect(power(result), lessThan(power(mic) * .01));
   });
 
   test('Silence stays silent and no VAD audio is synthesized', () {

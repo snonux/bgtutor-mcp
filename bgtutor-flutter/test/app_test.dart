@@ -155,7 +155,10 @@ void main() {
     expect(turn.problem, contains('short'));
     final quiet = ManualTurn()..add(Uint8List(Voice.rate));
     expect(quiet.problem, contains('silent'));
-    quiet.add(Uint8List.fromList([1, 0]));
+    // The Android emulator adds a low noise floor even with audio disabled.
+    quiet.add(Uint8List.fromList([10, 0, 246, 255]));
+    expect(quiet.problem, contains('silent'));
+    quiet.add(Uint8List.fromList([30, 0]));
     expect(quiet.problem, isNull);
   });
 
