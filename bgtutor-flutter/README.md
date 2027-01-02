@@ -65,7 +65,10 @@ pronunciation quality or compatibility with this app.
 In manual mode, **hold Space** to interrupt the tutor and stream your
 microphone audio to OpenAI. Release Space to finish the turn and request
 a response. Pauses while holding Space are fine. The app ends a turn after
-45 seconds. Press `x` to discard the current recording.
+45 seconds. Press `x` to discard the current recording. Losing focus or
+opening a dialog while holding Space cancels that turn. A completely silent
+digital recording is discarded before requesting a reply. This check allows
+quiet speech and does not distinguish background noise from speech.
 
 On touchscreens, tap **Interrupt & talk**, then **Send recording** when done.
 The `m` key also toggles recording. Use the stop icon or `s` to stop playback.

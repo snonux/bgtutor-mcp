@@ -172,6 +172,11 @@ A prepared JSON test uses this schema (the abbreviated arrays must contain
 }
 ```
 
+Within each of the lesson and exam collections, an ID must identify a
+single file after removing its extension. For example, a Markdown lesson
+and subtitle file cannot share the same directory and base name. Rename
+one of them before loading the library.
+
 Validation requires a version, title, source, reading passage, exactly 20
 sequential questions/keys, topics, prompts and four nonempty options in
 А/Б/В/Г order. Invalid tests remain visible in the catalog with a reason and

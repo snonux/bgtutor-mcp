@@ -21,6 +21,11 @@ vocabulary along the way.
 [Podcast tools](#podcast-tools) ·
 [Container](#container-image)
 
+Podcast validation exits with an error when the episodes directory is missing
+or contains no episode folders. A missing learner file starts an empty store.
+An existing one must declare format version 1 and contain its expected arrays.
+If loading fails, keep a backup and restore the file from a compatible copy.
+
 ## Meet the robots
 
 ![Who does what: a coding agent turns a transcript into the library in data/episodes. Emcee, the MCP server, hands out paragraphs and files your words. Elly, the voice AI, reads, translates, explains, asks and hints. You listen, think and answer.](docs/images/how-it-works.svg)

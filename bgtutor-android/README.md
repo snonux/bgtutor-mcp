@@ -28,7 +28,9 @@ Press `?` for help or tap the keyboard icon in the library.
 
 ## Releases
 
-Update the version and build number in [pubspec.yaml](pubspec.yaml), write
+Update the version and build number in all three Flutter pubspecs and
+`Tutor.clientVersion` in [tutor.dart](../bgtutor-flutter/lib/tutor.dart). The
+handshake test checks the reported release against all three manifests. Write
 [the changelog](fastlane/metadata/android/en-US/changelogs/default.txt) and
 refresh [screenshots](fastlane/metadata/android/en-US/images/phoneScreenshots/)
 using public lesson examples. Run the shared tests and both app analyzers,
