@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,3 +137,19 @@ func TestServeCancelled(t *testing.T) {
 		t.Fatal("server ignored cancellation")
 	}
 }
+
+func TestValidateOutputFailure(t *testing.T) {
+	cmd := newValidateCmd()
+	cmd.Flags().String("data-dir", "../../data", "")
+	cmd.SetArgs([]string{"--mode=podcast"})
+	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
+	cmd.SetOut(failedOutput{})
+	if err := cmd.Execute(); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("expected output error, got %v", err)
+	}
+}
+
+type failedOutput struct{}
+
+func (failedOutput) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }

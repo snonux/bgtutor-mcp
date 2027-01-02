@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -39,7 +41,10 @@ func validateEpisodes(cmd *cobra.Command, ids []string) error {
 	}
 	bad := 0
 	for _, ep := range eps {
-		if !reportEpisode(cmd, ep) {
+		if err := reportEpisode(cmd, ep); err != nil {
+			return err
+		}
+		if len(ep.Errors) > 0 {
 			bad++
 		}
 	}
@@ -68,17 +73,21 @@ func validateCitizenship(cmd *cobra.Command, ids []string) error {
 	for _, id := range ids {
 		test, err := lib.Test(id)
 		if err != nil {
-			cmd.Printf("INVALID %s: %v\n", id, err)
+			if _, writeErr := fmt.Fprintf(cmd.OutOrStdout(), "INVALID %s: %v\n", id, err); writeErr != nil {
+				return writeErr
+			}
 			bad++
 			continue
 		}
-		cmd.Printf("ready   %s (%d questions)\n", id, len(test.Questions))
+		if _, err := fmt.Fprintf(cmd.OutOrStdout(), "ready   %s (%d questions)\n", id, len(test.Questions)); err != nil {
+			return err
+		}
 	}
 	if bad > 0 {
 		return fmt.Errorf("%d of %d citizenship tests have problems", bad, len(ids))
 	}
-	cmd.Printf("%d study documents available\n", len(catalog.Materials))
-	return nil
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "%d study documents available\n", len(catalog.Materials))
+	return err
 }
 
 func newPublishCmd() *cobra.Command {
@@ -92,10 +101,12 @@ func newPublishCmd() *cobra.Command {
 			}
 			ep, err := bgtutor.Publish(filepath.Join(episodesDir(cmd), args[0]))
 			if err != nil {
-				reportEpisode(cmd, ep)
-				return err
+				return errors.Join(err, reportEpisode(cmd, ep))
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "published %s (%d paragraphs)\n", ep.ID, len(ep.Paragraphs))
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "published %s (%d paragraphs)\n", ep.ID, len(ep.Paragraphs))
+			if err != nil {
+				return fmt.Errorf("episode published but failed to report success: %w", err)
+			}
 			return nil
 		},
 	}
@@ -117,23 +128,19 @@ func loadEpisodes(cmd *cobra.Command, ids []string) ([]*bgtutor.Episode, error) 
 	return eps, nil
 }
 
-// reportEpisode prints one status line plus every content error, and
-// reports whether the episode's content is valid.
-func reportEpisode(cmd *cobra.Command, ep *bgtutor.Episode) bool {
+// reportEpisode writes validation details separately from the content verdict.
+func reportEpisode(cmd *cobra.Command, ep *bgtutor.Episode) error {
+	out := cmd.OutOrStdout()
+	var err error
 	switch {
 	case len(ep.Errors) > 0:
-		fmt.Fprintf(cmd.OutOrStdout(), "INVALID %s\n", ep.ID)
-		for _, e := range ep.Errors {
-			fmt.Fprintf(cmd.OutOrStdout(), "  - %s\n", e)
-		}
-		return false
+		_, err = fmt.Fprintf(out, "INVALID %s\n  - %s\n", ep.ID, strings.Join(ep.Errors, "\n  - "))
 	case ep.Ready():
-		fmt.Fprintf(cmd.OutOrStdout(), "ready   %s (%d paragraphs)\n", ep.ID, len(ep.Paragraphs))
+		_, err = fmt.Fprintf(out, "ready   %s (%d paragraphs)\n", ep.ID, len(ep.Paragraphs))
 	default:
-		fmt.Fprintf(cmd.OutOrStdout(), "valid   %s (%d paragraphs, status %q; run bgtutor publish %s)\n",
-			ep.ID, len(ep.Paragraphs), ep.Meta.Status, ep.ID)
+		_, err = fmt.Fprintf(out, "valid   %s (%d paragraphs, status %q; run bgtutor publish %s)\n", ep.ID, len(ep.Paragraphs), ep.Meta.Status, ep.ID)
 	}
-	return true
+	return err
 }
 
 func episodesDir(cmd *cobra.Command) string {
