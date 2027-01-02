@@ -292,3 +292,29 @@ func TestAmbiguousMaterial(t *testing.T) {
 		})
 	}
 }
+
+func TestCatalogRejectsInvalidExamFields(t *testing.T) {
+	lib := citizenshipFixture(t)
+	for name, change := range map[string]func(*CitizenshipTest){
+		"version":       func(p *CitizenshipTest) { p.FormatVersion++ },
+		"passage":       func(p *CitizenshipTest) { p.Reading = " " },
+		"answer count":  func(p *CitizenshipTest) { p.Answers = p.Answers[:19] },
+		"answer index":  func(p *CitizenshipTest) { p.Answers[0].Index = 2 },
+		"answer letter": func(p *CitizenshipTest) { p.Answers[0].Answer = "X" },
+		"choice order":  func(p *CitizenshipTest) { p.Questions[1].Choices[0].Letter = "Г" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			paper, err := lib.Test("practice/test-01")
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(paper)
+			if err := WriteJSONAtomic(filepath.Join(lib.Dir, "broken.json"), paper); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := lib.Exam("broken"); err == nil {
+				t.Fatal("served invalid exam")
+			}
+		})
+	}
+}

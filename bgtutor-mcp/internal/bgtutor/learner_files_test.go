@@ -18,7 +18,16 @@ func TestLearnerFilesRejectInvalidState(t *testing.T) {
 	}
 	for name, write := range writes {
 		t.Run(name, func(t *testing.T) {
-			for _, bad := range []string{"null", "{}", `{"format_version":2,"items":[]}`, `{"format_version":1}`, `{"format_version":1,"items":null,"sections":null,"exams":[]}`, `{"format_version":1,"items":[{"id":1,"term":"old","correct":"old","review":{"step":-1}}]}`} {
+			for _, bad := range []string{
+				"null", "{}",
+				`{"format_version":2,"items":[]}`,
+				`{"format_version":1}`,
+				`{"format_version":1,"items":null,"sections":null,"exams":[]}`,
+				`{"format_version":1,"items":[{"id":1,"term":"old","correct":"old","review":{"step":-1}}]}`,
+				`{"format_version":2,"sections":[],"exams":[]}`,
+				`{"sections":[],"exams":[]}`,
+				`{"format_version":1,"sections":[]}`,
+			} {
 				if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
 					t.Fatal(err)
 				}

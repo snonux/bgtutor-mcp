@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -113,5 +115,23 @@ func TestHTTPServerConfiguration(t *testing.T) {
 		if srv, err := newHTTPServer(args[0], args[1], args[2], args[3]); srv != nil || err == nil {
 			t.Errorf("accepted %v", args)
 		}
+	}
+}
+
+// An already-cancelled parent must reach shutdown even if the listener
+// starts just after the cancellation signal.
+func TestServeCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	dir := t.TempDir()
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, dir, "127.0.0.1:0", "", "podcast") }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("shutdown: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("server ignored cancellation")
 	}
 }
