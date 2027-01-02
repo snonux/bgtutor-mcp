@@ -28,7 +28,8 @@ switch back. The BG/EN control only sets speech recognition.
 5. The conversation shows your words, the tutor's words and MCP activity.
    Playback begins after the response is assembled. Captions follow the
    player clock on first play and replay. Word timings are estimates based on
-   audio chunks, transcript fragments and pauses. Stop shows the remaining
+   sentence pauses and speech duration. Late transcript chunks have limited
+   influence on word timing. Stop shows the remaining
    text in manual mode. Back closes the session.
 6. Ask the tutor to save a word or bookmark the lesson for review. Review the
    proposed change and choose **Allow once** or **Skip**. Only approved changes

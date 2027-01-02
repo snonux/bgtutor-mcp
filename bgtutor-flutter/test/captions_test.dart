@@ -11,6 +11,45 @@ const delta = 'response.output_audio_transcript.delta';
 const done = 'response.output_audio_transcript.done';
 
 void main() {
+  test('A delayed transcript batch cannot hold back most of a phrase', () {
+    final transcript = Transcript();
+    transcript.update({'type': delta, 'delta': 'едно'});
+    transcript.update({
+      'type': delta,
+      'delta': ' две три четири',
+    }, audioBytes: 3 * rate);
+    final pcm = Uint8List(4 * rate)..fillRange(0, 4 * rate, 20);
+    final track = transcript.takeTrack(pcm);
+    track.advance(const Duration(milliseconds: 1250));
+    expect(transcript.lines.single.visible, 'едно две');
+    track.advance(const Duration(milliseconds: 2150));
+    expect(transcript.lines.single.visible, 'едно две три');
+  });
+
+  test(
+    'A batch inside a sentence pause does not reveal several words at once',
+    () {
+      final t = Transcript();
+      t.update({'type': delta, 'delta': 'Здравейте!'});
+      t.update({'type': delta, 'delta': '\n\n'}, audioBytes: 1200 * 48);
+      t.update({'type': delta, 'delta': 'Как се'}, audioBytes: 1200 * 48);
+      t.update({
+        'type': delta,
+        'delta': ' казвате и от коя страна сте?',
+      }, audioBytes: 1600 * 48);
+      final pcm = Uint8List(4450 * 48)
+        ..fillRange(0, 650 * 48, 20)
+        ..fillRange(2060 * 48, 4030 * 48, 20);
+      final track = t.takeTrack(pcm);
+      track.advance(const Duration(milliseconds: 2059));
+      expect(t.lines.single.visible, 'Здравейте!');
+      track.advance(const Duration(milliseconds: 2060));
+      expect(t.lines.single.visible, 'Здравейте!\n\nКак');
+      track.advance(const Duration(milliseconds: 2400));
+      expect(t.lines.single.visible, 'Здравейте!\n\nКак се');
+    },
+  );
+
   test('Interruption truncates only unheard audio across tool rounds', () {
     final transcript = Transcript();
     for (final (i, id) in ['first', 'second', 'last'].indexed) {

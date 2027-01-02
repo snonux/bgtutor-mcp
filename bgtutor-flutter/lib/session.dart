@@ -269,7 +269,7 @@ class Session extends ChangeNotifier {
     // voice interruption even while the screen is off.
     _speaker.positionUpdater = TimerPositionUpdater(
       getPosition: _speaker.getCurrentPosition,
-      interval: const Duration(milliseconds: 60),
+      interval: const Duration(milliseconds: 30),
     );
     _position = _speaker.onPositionChanged.listen((position) {
       if (phase != Phase.speaking) return;

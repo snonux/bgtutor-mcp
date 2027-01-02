@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart' show lowerBound;
@@ -57,8 +58,9 @@ class CaptionTrack {
       final end = i + 1 < _parts.length ? _parts[i + 1].start : pcm.length;
       final frames = _speechFrames(pcm, part.start, end);
       if (frames.isEmpty) continue;
+      final timing = part.timing(frames);
       for (final word in RegExp(r'\S+').allMatches(part.line.text)) {
-        final ms = part.timeAt(word.start, frames);
+        final ms = timing.timeAt(word.start);
         _cues.add((ms: ms, line: part.line, end: word.end));
       }
     }
@@ -120,25 +122,80 @@ class _Part {
   final int start;
   final anchors = <int, int>{};
 
-  // Realtime supplies chunk boundaries, not word timestamps. Interpolate
-  // between them in voiced time so a long pause doesn't reveal more words.
-  int timeAt(int offset, List<int> frames) {
-    var left = 0, right = line.text.length;
-    var from = 0, to = frames.length;
-    for (final anchor in anchors.entries) {
-      final frame = lowerBound(frames, anchor.key);
-      if (frame == 0 || frame == frames.length) continue;
-      if (anchor.value > offset) {
-        right = anchor.value;
-        to = frame;
-        break;
+  // Transcript chunks can lead or trail their audio by whole seconds.
+  // Align sentence boundaries to real pauses first, then accept only chunk
+  // timings close to the estimated point inside that phrase.
+  _Timing timing(List<int> frames) {
+    final breaks = _Timing(frames, line.text.length);
+    final punctuation = RegExp(r'(?:[.!?…]+\s+|\n+)');
+    var previous = 0;
+    for (final match in punctuation.allMatches(line.text)) {
+      if (match.end >= line.text.length) break;
+      final expected = breaks.indexAt(match.end);
+      final gap = breaks.pauseNear(expected, previous);
+      if (gap != null) {
+        breaks.points[match.end] = gap;
+        previous = gap;
       }
-      left = anchor.value;
-      from = frame;
     }
-    final index = from + (to - from) * (offset - left) ~/ (right - left);
-    return frames[index] * 1000 ~/ (Voice.rate * 2);
+    final result = _Timing(frames, line.text.length);
+    result.points.addAll(breaks.points);
+    for (final entry in anchors.entries) {
+      final frame = lowerBound(frames, entry.key);
+      if (frame == 0 || frame == frames.length) continue;
+      if (breaks.points.containsKey(entry.value)) continue;
+      final distance = frame - breaks.indexAt(entry.value);
+      // Frames are 10 ms. Bound lag more tightly than early delivery.
+      if (distance < -22 || distance > 12) continue;
+      if (frames[frame] - frames[frame - 1] > _bytesPerMs * 150) continue;
+      result.addAnchor(entry.value, frame);
+    }
+    return result;
   }
+}
+
+const _bytesPerMs = Voice.rate * 2 ~/ 1000;
+
+class _Timing {
+  _Timing(this.frames, int length) {
+    points[0] = 0;
+    points[length] = frames.length;
+  }
+  final List<int> frames;
+  final points = SplayTreeMap<int, int>();
+
+  // Keep the cue order monotonic even if a chunk overlaps a sentence break.
+  void addAnchor(int offset, int frame) {
+    final left = points.lastKeyBefore(offset);
+    final right = points.firstKeyAfter(offset);
+    if (left == null || right == null) return;
+    if (frame > points[left]! && frame < points[right]!) points[offset] = frame;
+  }
+
+  int? pauseNear(int expected, int previous) {
+    int? best;
+    var score = 0;
+    for (var i = previous + 1; i < frames.length; i++) {
+      final distance = (i - expected).abs();
+      if (distance > 110 || distance * 4 > frames.length) continue;
+      final gap = (frames[i] - frames[i - 1]) ~/ _bytesPerMs;
+      if (gap < 250 || gap - distance * 4 <= score) continue;
+      score = gap - distance * 4;
+      best = i;
+    }
+    return best;
+  }
+
+  int indexAt(int offset) {
+    final exact = points[offset];
+    if (exact != null) return exact;
+    final left = points.lastKeyBefore(offset)!;
+    final right = points.firstKeyAfter(offset)!;
+    final from = points[left]!, to = points[right]!;
+    return from + (to - from) * (offset - left) ~/ (right - left);
+  }
+
+  int timeAt(int offset) => frames[indexAt(offset)] ~/ _bytesPerMs;
 }
 
 // Offsets are bytes of mono 16-bit PCM. Exclude quiet 10 ms frames and
@@ -148,8 +205,10 @@ List<int> _speechFrames(Uint8List pcm, int start, int end) {
   final data = ByteData.sublistView(pcm);
   final frames = <int>[];
   for (int i = start; i < end; i += size) {
+    var loud = 0;
     for (int j = i; j < i + size && j + 1 < end; j += 2) {
-      if (data.getInt16(j, Endian.little).abs() >= 300) {
+      // Ignore isolated clicks inside a pause.
+      if (data.getInt16(j, Endian.little).abs() >= 300 && ++loud >= 5) {
         frames.add(i);
         break;
       }
