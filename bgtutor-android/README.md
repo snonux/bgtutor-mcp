@@ -1,7 +1,7 @@
 # BG Tutor for Android
 
 [Install via F-Droid](https://github.com/snonux/fdroid#add-it-to-your-phone) ·
-[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.3) ·
+[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.4) ·
 [Usage, privacy and credentials](../bgtutor-flutter/)
 
 For a recent ARM phone choose the arm64-v8a APK. A prototype signed with
@@ -26,6 +26,23 @@ voice during a lesson. On the connection screen, `f`
 connects with your entered or saved keys and `r` toggles remembering them.
 Press `?` for help or tap the keyboard icon in the library.
 
+## Hands-free audio
+
+After the tutor's first reply, tap **Hands-free conversation** and **Start
+listening**. Allow microphone and notification access. Pause for about a
+second after speaking. The tutor can hear interruptions during playback
+when **Speak to interrupt** is checked. Stop from the app or notification.
+
+The recorder owns audio focus across replies. It can resume after a brief
+interruption and follow the system's new input if a headset disconnects.
+If audio stops arriving for eight seconds, restart hands-free in the same
+lesson. Five minutes of ordinary silence still ends hands-free mode.
+
+For a device regression check, speak twice with a full tutor reply in
+between. Confirm each question gets its own transcript. Lock the screen,
+ask a third question, interrupt the answer and check the notification's
+stop action. Check that manual recording and replay still work afterward.
+
 ## Releases
 
 Update the version and build number in all three Flutter pubspecs and
@@ -38,7 +55,7 @@ then merge to main. Dispatch the [Android workflow](../.github/workflows/android
 with the matching tag. For example, from this repo in fish
 
 ```fish
-gh workflow run android-release.yml --ref main -f tag=android-v0.2.3
+gh workflow run android-release.yml --ref main -f tag=android-v0.2.4
 ```
 
 The workflow creates the tag, builds signed APKs for three ABIs and attaches
