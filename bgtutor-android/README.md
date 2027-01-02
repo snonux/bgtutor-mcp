@@ -1,7 +1,7 @@
 # BG Tutor for Android
 
 [Install via F-Droid](https://github.com/snonux/fdroid#add-it-to-your-phone) ·
-[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.6) ·
+[Signed APKs](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.3.0) ·
 [Usage, privacy and credentials](../bgtutor-flutter/)
 
 For a recent ARM phone choose the arm64-v8a APK. A prototype signed with
@@ -28,6 +28,13 @@ release to send. Tap **Change voice** or press `v` to change the tutor's
 voice during a lesson. On the connection screen, `f`
 connects with your entered or saved keys and `r` toggles remembering them.
 Press `?` for help or tap the keyboard icon in the library.
+
+## Everyday Bulgarian
+
+Tap **Everyday Bulgarian** in the library, then choose **Just talk** or a
+scenario. Enable **Walking mode** first to set up hands-free listening after
+the greeting. Tap the flag after a turn for a review. Go back to pause and
+resume later. See the [conversation guide](../bgtutor-flutter/#everyday-bulgarian).
 
 ## Hands-free audio
 
@@ -58,7 +65,7 @@ then merge to main. Dispatch the [Android workflow](../.github/workflows/android
 with the matching tag. For example, from this repo in fish
 
 ```fish
-gh workflow run android-release.yml --ref main -f tag=android-v0.2.6
+gh workflow run android-release.yml --ref main -f tag=android-v0.3.0
 ```
 
 The workflow creates the tag, builds signed APKs for three ABIs and attaches

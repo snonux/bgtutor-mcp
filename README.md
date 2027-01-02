@@ -5,7 +5,7 @@ review grammar, or take a mock exam. The tutor speaks Bulgarian unless you
 request English. Follow the captions, ask for a hint or interrupt by speaking
 in hands-free mode.
 
-[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.2.6) ·
+[Android release](https://github.com/snonux/bgtutor-mcp/releases/tag/android-v0.3.0) ·
 [Add Paul's F-Droid repository](https://fdroid.link/#https://snonux.github.io/fdroid/repo?fingerprint=04B05FB0565543E058372B867B3D3A699D9D668388CE670478EDD4116D736DF7) ·
 [Linux setup](bgtutor-linux/) · [Voice and privacy guide](bgtutor-flutter/)
 
@@ -30,6 +30,18 @@ reviewing each request. Manage these choices under **MCP permissions**.
 2. Enter both credentials or use foostore on Linux. Pick **Browse lessons**.
 3. Choose a lesson. Type, use the microphone, or enable **Hands-free conversation**
    after the opening reply. Headphones help prevent echo.
+
+## Everyday Bulgarian
+
+Select **Everyday Bulgarian** in the library or press `c`. Choose **Just talk**,
+**Surprise me**, **Weak points**, or one of 30 real-life scenarios. Turn on
+**Walking mode** to set up hands-free listening after the greeting. Try
+„Да сменим ситуацията. Сега съм в такси.“ to switch scenes by voice.
+Ask „Как се справих? Да приключим разговора.“ to finish with feedback.
+
+Each mode has its own tools. Conversation practice has a separate bookmark
+and contributes to the overall study timer. See the [practice guide](bgtutor-flutter/#everyday-bulgarian)
+for correction styles, adaptive difficulty and what gets saved.
 
 ## Try a voice
 

@@ -252,6 +252,7 @@ class Session extends ChangeNotifier {
     Future<bool> Function(String, Json) approve, {
     required Speech speech,
     bool practice = false,
+    Future<void> Function()? beforeFinish,
   }) async {
     _chapter = chapter;
     _voice = Voice(
@@ -261,6 +262,8 @@ class Session extends ChangeNotifier {
         _timer?.cancel();
         return approve(name, args);
       },
+      chapter: chapter,
+      beforeFinish: beforeFinish,
       speech: speech,
       practice: practice,
       onUsage: (data) => usage.record(data, model: speech.model),
@@ -333,6 +336,8 @@ class Session extends ChangeNotifier {
       },
       _voice.tutor,
       _voice.approve,
+      chapter: _chapter,
+      beforeFinish: _voice.beforeFinish,
       practice: _voice.practice,
       speech: selected,
       onUsage: (data) => usage.record(data, model: selected.model),
@@ -434,6 +439,9 @@ class Session extends ChangeNotifier {
           _phase(Phase.thinking);
           _voice.begin(_chapter);
         }
+      case 'scene.changed':
+        _chapter.everyday?.switchScene(e['data'], transcript.lines.length);
+        notifyListeners();
       case 'tool.started':
         activeTool = e['name'];
         _deadline();
@@ -528,6 +536,14 @@ class Session extends ChangeNotifier {
     }
     await _speaker.stop();
     _phase(Phase.ready);
+  }
+
+  void requestFeedback() {
+    if (phase != Phase.ready || _chapter.everyday == null) return;
+    _phase(Phase.thinking);
+    _voice.text(
+      'Приключваме разговора. Използвай finish_conversation и ми дай кратка обратна връзка.',
+    );
   }
 
   void send(String value) {

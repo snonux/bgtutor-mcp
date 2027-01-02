@@ -75,11 +75,58 @@ Future<void> local(String bin, String root) async {
 
 Future<void> verify(Tutor t) async {
   final sections = await t.chapters();
-  check(t.tools.length == 19 && t.functions.length == 18, 'Tool discovery');
+  check(
+    t.tools.length == 30 &&
+        t.functions.length == 28 &&
+        t.toolsFor(null).length == 18,
+    'Tool discovery',
+  );
   check(
     (await t.tool(Tutor.syncTool))['seconds'] is Json &&
         !t.modelTool(Tutor.syncTool),
     'Read study history',
+  );
+  final scenes = await t.tool('list_scenarios');
+  check(scenes['scenarios'].length >= 30, 'Scenario library');
+  final data = await t.tool('start_conversation', {'scenario': 'restaurant'});
+  final scene = Chapter.talk(data);
+  check(
+    t.toolsFor(scene).length == 16 && !t.offered(Tutor.talkSync, scene),
+    'Conversation tools',
+  );
+  check(
+    (await t.tool('get_conversation_context', {
+          'scenario': 'free',
+        }))['scene']['id'] ==
+        'free',
+    'Free talk',
+  );
+  check(
+    (await t.tool('introduce_complication', {
+          'scenario': 'restaurant',
+          'number': 1,
+        }))['line'] ==
+        data['scene']['twist'],
+    'Twist',
+  );
+  check(
+    (await t.tool('get_conversation_stats'))['suggested_level'] != null,
+    'Practice level',
+  );
+  await t.tool('resume_conversation');
+  final episodes = await t.tool('list_episodes');
+  final episode = (episodes['episodes'] as List)
+      .where((e) => e['ready'] == true)
+      .firstOrNull;
+  if (episode != null) {
+    await t.tool('get_paragraph', {
+      'episode_id': episode['episode_id'],
+      'index': 1,
+    });
+    await t.tool('read_episode', {'episode_id': episode['episode_id']});
+  }
+  stdout.writeln(
+    'PASS ${scenes["scenarios"].length} scenarios, ${episodes["count"]} podcasts',
   );
   final first = sections.firstWhere((c) => c.grammar);
   check((await t.lesson(first)).contains('Gender of nouns'), 'Grammar');
@@ -103,10 +150,33 @@ Future<void> verify(Tutor t) async {
     check((await t.tool(name)).isNotEmpty, name);
   }
   stdout.writeln(
-    'PASS ${t.endpoint.host}: 19 tools discovered, 10 reads and study summary OK',
+    'PASS ${t.endpoint.host}: 30 tools discovered, citizenship and conversations OK',
   );
   if (t.endpoint.host != '127.0.0.1') return;
   await writes(t, exam, first);
+  final talk = data['talk'];
+  final cp = {
+    'material_id': scene.id,
+    'index': 0,
+    'talk': talk,
+    'turns': 3,
+    'updated_ms': DateTime.now().millisecondsSinceEpoch,
+    'prompt': 'Какво ще желаете?',
+    'status': 'awaiting_answer',
+  };
+  await t.tool(Tutor.talkSync, {'resume': cp});
+  check(
+    (await t.tool('resume_conversation'))['talk']['id'] == talk['id'],
+    'Resume scene',
+  );
+  final result = await t.tool('finish_conversation', {
+    'session_id': talk['id'],
+    'confidence': 'steady',
+    'comprehension': 'strong',
+    'feedback': 'Браво!',
+  });
+  check(result['completed']['restaurant'] == 1, 'Conversation feedback');
+  stdout.writeln('PASS independent conversation resume and review');
 }
 
 Future<void> writes(Tutor t, Json exam, Chapter c) async {

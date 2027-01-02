@@ -35,6 +35,10 @@ letters are ordinary input. Press Esc to return to shortcuts.
 | Connect | `f` foostore, `i` token, `a` API key, Enter connect, `q` quit |
 | Library and lists | `j` / `k` next or previous, `gg` / `G` first or last, Enter or `l` open, `h` / `q` back |
 | Library | `/` search, `x` clear, `r` resume, `w` words, `m` mistakes, `e` exams, `i` interview |
+| Library | `c` Everyday Bulgarian, `o` podcasts |
+| Everyday Bulgarian | `f` just talk, `s` surprise me, `w` weak points, `r` resume, `/` filter, `x` reset, `j` / `k` select, Enter start |
+| Everyday settings | `m` style, `d` difficulty, `a` corrections, `b` walking mode, `i` stats, `u` refresh, `p` permissions |
+| During a conversation | `z` request a review after a reply in manual mode |
 | Connect, library or lesson | `v` or **Change voice** to choose a voice and model |
 | Voices | `b` / `e` Bulgarian or English clip, Space stop, `c` test chat, `m` switch model, `a` check API, Enter save |
 | Lesson | `i` type, Enter send, hold Space to interrupt and stream, release to send, `m` toggle recording, `s` stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |

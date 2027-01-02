@@ -61,6 +61,43 @@ answer rows or audio as checkpoints. Resuming can repeat a question.
 Autosave never grades a test or marks a section mastered. It cannot restore
 an answer sheet. For a full mock, use your own 60-minute timer.
 
+## Everyday Bulgarian
+
+Open **Everyday Bulgarian** from the library. **Just talk** starts an open
+conversation in Bulgarian. Tell the tutor a topic, change it or ask for English.
+For a situation, search by Bulgarian title, category or goal. **Surprise me**
+favours less familiar scenes and areas needing support. **Weak points** uses
+guided practice with relevant saved vocabulary and corrected phrases. The
+**Podcasts** button in the main library opens prepared episodes.
+
+- **Role-play** puts the tutor in character. An unexpected development can
+  arise after a few exchanges. **Guided** adds hints. **Free chat** treats
+  a scene as a starting topic.
+- **Auto** starts at A2 and follows recent approved reviews. You can pick
+  A1 through C2 yourself. These suggestions are estimates for practice.
+- **Natural** briefly rephrases important mistakes, **Immersion** leaves
+  feedback for the end, **Intensive** encourages a retry after corrections,
+  and **Silent** asks the tutor to log mistakes without interrupting aloud.
+  The normal write permissions still apply.
+- Enable **Walking mode** before choosing a conversation. Confirm microphone
+  streaming after the greeting. Use headphones. Ask „Говори по-бавно“,
+  „Смени темата“, „Запази тази дума“ or „Да отидем в ресторант“.
+  A write can require unlocking the phone unless you previously selected
+  **Always approve** for that action.
+- Leave to pause. **Resume** uses the latest unfinished scene, its saved
+  settings, reply count, last tutor excerpt and complication number. Starting
+  a new scene replaces that bookmark once the new scene saves. Citizenship
+  progress is separate. Use the flag after a reply or ask to finish for an
+  approved review. Open **Conversation stats** for time and recent feedback.
+  The app remembers style, level and corrections locally.
+
+The app syncs conversation time and progress with f3s automatically.
+Conversation time also counts towards total study time. The server stores
+approved feedback and observed confidence and comprehension ratings. Topic
+labels, feedback and tutor excerpts may reflect details you discussed. Use
+invented details in role-plays. The model may miss a spoken request or make
+a mistake. Review proposed changes before allowing them.
+
 ## Voices and models
 
 Select **Change voice** at sign-in or in the library. Each voice has **BG** and
@@ -155,8 +192,9 @@ for the account balance and actual grant expiration.
 
 This prototype targets the stateless Streamable HTTP endpoint
 `https://bgtutor-mcp.f3s.buetow.org/mcp` in citizenship mode. It initializes,
-discovers paginated tools and reserves the study sync tool for the app.
-The other 18 tool schemas go to the voice model.
+discovers paginated tools and reserves both timer tools for the app.
+The model sees only the selected activity's tools and the shared vocabulary
+and mistake tools. Voice samples use no MCP tools.
 The app executes calls locally against f3s. Read-only calls run automatically.
 Tutor writes, including grading a full exam, prompt unless already approved.
 The model sees tool results, including selected study and learner data.
@@ -194,8 +232,9 @@ dart tool/all_tools.dart
 dart tool/all_tools.dart --live
 dart tool/check.dart
 dart tool/check.dart /path/to/short-sample.pcm
+dart tool/check_conversation.dart /path/to/bulgarian-24khz-mono-s16le.pcm
 ```
 
 The disposable test uses a new data directory and symlinks only the prepared
-citizenship-test folder. The live check exercises the ten read-only tools and reads the study summary.
+citizenship-test folder. The live check exercises the read tools across modes and reads the study summary.
 The voice check refuses write calls.

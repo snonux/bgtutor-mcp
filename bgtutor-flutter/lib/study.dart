@@ -10,6 +10,7 @@ import 'tutor.dart';
 import 'usage.dart';
 
 final study = StudyLog();
+final talkStudy = StudyLog(conversation: true);
 
 class StudyStats {
   StudyStats(this.now, this.seconds);
@@ -26,18 +27,20 @@ class StudyStats {
 // A cumulative counter for this installation. The server merges with max,
 // so a failed upload can be retried without replaying individual sessions.
 class StudyLog extends ChangeNotifier {
-  StudyLog({this.now = DateTime.now});
+  StudyLog({this.now = DateTime.now, this.conversation = false});
+  final bool conversation;
   final DateTime Function() now;
   Tutor? _tutor;
   String? _device;
   SharedPreferences? _prefs;
-  String get _key => 'bgTutor.study.v1.${_tutor!.scope}';
+  String get _key =>
+      'bgTutor.${conversation ? 'conversation' : 'study'}.v1.${_tutor!.scope}';
   final _local = <String, int>{}, _others = <String, int>{};
   Json? _pending;
   Timer? _refresh, _clock;
   int _request = 0;
   String state = 'Connecting to f3s…';
-  Json? get resume => _tutor?.resume;
+  Json? get resume => conversation ? _pending : _tutor?.resume;
   StudyStats get stats => StudyStats(now(), {
     ..._others,
     for (final e in _local.entries) e.key: e.value + (_others[e.key] ?? 0),
@@ -56,7 +59,7 @@ class StudyLog extends ChangeNotifier {
       if (data['device'] == device && device != null) {
         _local.addAll(Map<String, int>.from(data['seconds']));
         _pending = data['resume'];
-        tutor.acceptCheckpoint(_pending);
+        if (!conversation) tutor.acceptCheckpoint(_pending);
       }
     } catch (_) {
       state = 'Local history unavailable';
@@ -96,11 +99,10 @@ class StudyLog extends ChangeNotifier {
     final sent = Map.of(_local);
     try {
       if (_device == null) throw StateError('No installation ID');
-      final result = await tutor.tool(Tutor.syncTool, {
-        'device': _device,
-        'seconds': sent,
-        'resume': ?_pending,
-      });
+      final result = await tutor.tool(
+        conversation ? Tutor.talkSync : Tutor.syncTool,
+        {'device': _device, 'seconds': sent, 'resume': ?_pending},
+      );
       if (request != _request) return;
       final totals = Map<String, int>.from(result['seconds']);
       _others
@@ -110,7 +112,7 @@ class StudyLog extends ChangeNotifier {
             (key, value) => MapEntry(key, max(0, value - (sent[key] ?? 0))),
           ),
         );
-      tutor.acceptCheckpoint(result['resume']);
+      if (!conversation) tutor.acceptCheckpoint(result['resume']);
       _pending = null;
       _persist();
       state = 'Synced with f3s';
@@ -204,7 +206,11 @@ class StudyLog extends ChangeNotifier {
   // turns without copying any learner text, tool arguments or audio.
   void _checkpoint() {
     final chapter = _chapter!;
-    final lines = _transcript!.lines.where((line) => !line.tool);
+    final talk = chapter.everyday;
+    if (conversation != (talk != null) || talk?.finished == true) return;
+    final lines = _transcript!.lines
+        .skip(talk?.startLine ?? 0)
+        .where((line) => !line.tool);
     final prompt = lines
         .where((line) => line.tutor && line.visible.isNotEmpty)
         .lastOrNull
@@ -216,17 +222,18 @@ class StudyLog extends ChangeNotifier {
         : 'answered';
     final runes = (prompt ?? '').runes.toList();
     final checkpoint = <String, dynamic>{
-      'material_id': chapter.id,
+      'material_id': talk?.material ?? chapter.id,
+      if (talk != null) 'talk': talk.talk,
       'index': chapter.index,
       'status': status,
-      'turns': _previousTurns + turns,
+      'turns': (talk?.turns ?? _previousTurns) + turns,
       'prompt': String.fromCharCodes(runes.skip(max(0, runes.length - 360))),
     };
     // An idle screen must never replace a newer lesson on another device.
     if (mapEquals(checkpoint, _lastCheckpoint)) return;
     _lastCheckpoint = checkpoint;
     _pending = {...checkpoint, 'updated_ms': now().millisecondsSinceEpoch};
-    _tutor?.acceptCheckpoint(_pending);
+    if (!conversation) _tutor?.acceptCheckpoint(_pending);
   }
 
   void save() {

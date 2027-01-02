@@ -19,10 +19,11 @@ class Conversation extends StatefulWidget {
     this.chapter, {
     required this.speech,
     this.practice = false,
+    this.walking = false,
     super.key,
   });
   final Speech speech;
-  final bool practice;
+  final bool practice, walking;
   final Tutor tutor;
   final Chapter chapter;
   @override
@@ -32,6 +33,24 @@ class Conversation extends StatefulWidget {
 class _ConversationState extends State<Conversation>
     with WidgetsBindingObserver {
   final session = Session();
+  late bool walking = widget.walking;
+  Everyday? get talk => widget.chapter.everyday;
+  Iterable<StudyLog> get timers =>
+      widget.practice ? const [] : [study, if (talk != null) talkStudy];
+  bool get canFinish =>
+      talk != null &&
+      !talk!.finished &&
+      session.phase == Phase.ready &&
+      (talk!.turns > 0 ||
+          session.transcript.lines
+              .skip(talk!.startLine)
+              .any((line) => !line.tutor && !line.tool));
+  void typing(String _) {
+    for (final timer in timers) {
+      timer.typing();
+    }
+  }
+
   final scroll = ScrollController();
   final input = TextEditingController();
   final editor = FocusNode();
@@ -40,7 +59,9 @@ class _ConversationState extends State<Conversation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (!widget.practice) study.begin(widget.chapter, session.transcript);
+    for (final timer in timers) {
+      timer.begin(widget.chapter, session.transcript);
+    }
     session.addListener(_changed);
     session.start(
       widget.tutor,
@@ -48,6 +69,7 @@ class _ConversationState extends State<Conversation>
       _approve,
       speech: widget.speech,
       practice: widget.practice,
+      beforeFinish: talk == null ? null : talkStudy.sync,
     );
   }
 
@@ -55,10 +77,14 @@ class _ConversationState extends State<Conversation>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (!widget.practice) study.background(true);
+      for (final timer in timers) {
+        timer.background(true);
+      }
       session.background(true);
     } else if (state == AppLifecycleState.resumed) {
-      if (!widget.practice) study.background(false);
+      for (final timer in timers) {
+        timer.background(false);
+      }
       session.background(false);
     }
   }
@@ -66,7 +92,9 @@ class _ConversationState extends State<Conversation>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (!widget.practice) study.finish();
+    for (final timer in timers) {
+      timer.finish();
+    }
     session.dispose();
     scroll.dispose();
     input.dispose();
@@ -75,8 +103,18 @@ class _ConversationState extends State<Conversation>
   }
 
   void _changed() {
-    if (!widget.practice) {
-      study.observe(
+    if (walking && session.phase == Phase.ready && session.error == null) {
+      walking = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            session.phase == Phase.ready &&
+            ModalRoute.isCurrentOf(context) == true) {
+          _handsFree();
+        }
+      });
+    }
+    for (final timer in timers) {
+      timer.observe(
         session.phase,
         handsFree: session.handsFree,
         detected: session.speechDetected,
@@ -130,6 +168,7 @@ class _ConversationState extends State<Conversation>
       Cmd.back: () => Navigator.pop(context),
       if (!widget.practice) Cmd.study: () => showStudy(context),
       Cmd.usage: () => showUsage(context),
+      if (canFinish) Cmd.review: session.requestFeedback,
       if (canChange) Cmd.voices: chooseVoice,
       if (session.phase == Phase.ready) ...{
         Cmd.insert: editor.requestFocus,
@@ -167,10 +206,14 @@ class _ConversationState extends State<Conversation>
           widget.practice
               ? 'SAMPLE  /  ${session.speech.model.label}'
               : 'F3S   /   ${widget.chapter.label.toUpperCase()}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: eyebrow.copyWith(color: pine),
         ),
         Text(
-          widget.practice ? session.speech.speaker.label : widget.chapter.title,
+          widget.practice
+              ? session.speech.speaker.label
+              : talk?.title ?? widget.chapter.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
@@ -206,15 +249,27 @@ class _ConversationState extends State<Conversation>
         constraints: const BoxConstraints(maxWidth: 740),
         child: Column(
           children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                if (!Platform.isLinux || MediaQuery.sizeOf(context).width < 630)
-                  voiceButton(),
-                const UsageButton(),
-                if (!widget.practice) const StudyButton(),
-              ],
-            ),
+            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  if (!Platform.isLinux ||
+                      MediaQuery.sizeOf(context).width < 630)
+                    voiceButton(),
+                  const UsageButton(),
+                  if (!widget.practice) const StudyButton(),
+                  if (talk != null)
+                    IconButton(
+                      tooltip: talk!.finished
+                          ? 'Feedback saved'
+                          : 'Finish & review',
+                      onPressed: canFinish ? session.requestFeedback : null,
+                      icon: Icon(
+                        talk!.finished ? Icons.task_alt : Icons.flag_outlined,
+                      ),
+                    ),
+                ],
+              ),
             Expanded(
               child: ListView(
                 controller: scroll,
@@ -419,7 +474,7 @@ class _ConversationState extends State<Conversation>
       Expanded(
         child: TextField(
           controller: input,
-          onChanged: widget.practice ? null : (_) => study.typing(),
+          onChanged: typing,
           focusNode: editor,
           onSubmitted: (_) => _send(),
           enabled: ready,

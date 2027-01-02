@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'tutor.dart';
 import 'keys.dart';
 import 'conversation.dart';
+import 'everyday.dart';
 import 'usage.dart';
 import 'usage_view.dart';
 import 'study.dart';
@@ -147,12 +148,13 @@ class _ConnectState extends State<Connect> {
       }
       usage.connect(tutor);
       await study.connect(tutor, usage.installation);
+      if (tutor.hasTalk) await talkStudy.connect(tutor, usage.installation);
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ProviderScope(
             overrides: [tutorProvider.overrideWithValue(tutor)],
-            child: Library(items),
+            child: tutor.hasLessons ? Library(items) : EverydayPage(tutor),
           ),
         ),
       );
@@ -163,6 +165,7 @@ class _ConnectState extends State<Connect> {
     } catch (_) {
       error = 'Could not connect. Check f3s availability and your connection.';
     } finally {
+      talkStudy.disconnect();
       study.disconnect();
       usage.disconnect();
       client.close();
@@ -416,6 +419,8 @@ class _LibraryState extends ConsumerState<Library> {
     Cmd.mistakes: () =>
         open(Chapter.activity('Mistakes', 'Mistakes', mistakes)),
     Cmd.exams: exams,
+    if (tutor.hasTalk) Cmd.everyday: everyday,
+    if (tutor.tools.containsKey('list_episodes')) Cmd.podcasts: podcasts,
     if (items.any((c) => c.id == 'study/interview')) Cmd.interview: interview,
     Cmd.study: () => showStudy(context),
     Cmd.permissions: () => showPermissions(context, tutor),
@@ -423,6 +428,41 @@ class _LibraryState extends ConsumerState<Library> {
     Cmd.voices: () => showVoices(context, tutor.access.key),
   };
   Tutor get tutor => ref.read(tutorProvider);
+
+  void everyday() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => EverydayPage(tutor)));
+
+  Future<void> podcasts() async {
+    try {
+      final data = await tutor.tool('list_episodes');
+      if (!mounted) return;
+      final entries = [
+        for (final ep in data['episodes'])
+          if (ep['ready'] == true)
+            Chapter.activity(
+              ep['title'],
+              'podcast/${ep["episode_id"]}',
+              'Practise episode_id ${ep["episode_id"]}. Call get_paragraph at index 1 to begin. Continue one paragraph at a time.',
+            ),
+      ];
+      if (entries.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No prepared podcast episodes on this server.'),
+          ),
+        );
+        return;
+      }
+      await chooseActivity(entries);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load podcasts.')),
+        );
+      }
+    }
+  }
 
   Future<void> open(Chapter c) async {
     await Navigator.of(context).push(
@@ -515,6 +555,34 @@ class _LibraryState extends ConsumerState<Library> {
   Widget overview(Chapter first, bool resume, bool empty) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (tutor.hasTalk)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              const ChoiceChip(
+                selected: true,
+                label: Text('Citizenship'),
+                avatar: Icon(Icons.school_outlined),
+                showCheckmark: false,
+              ),
+              ActionChip(
+                onPressed: everyday,
+                avatar: const Icon(Icons.forum_outlined),
+                label: const Text('Everyday Bulgarian'),
+              ),
+              if (tutor.tools.containsKey('list_episodes'))
+                ActionChip(
+                  onPressed: podcasts,
+                  avatar: const Icon(Icons.podcasts),
+                  label: const Text('Podcasts'),
+                ),
+            ],
+          ),
+        ),
       Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -617,9 +685,9 @@ class _LibraryState extends ConsumerState<Library> {
       ),
   ];
 
-  Future<void> exams() async {
+  Future<void> exams() => chooseActivity(examEntries);
+  Future<void> chooseActivity(List<Chapter> entries) async {
     final cursor = Selection();
-    final entries = examEntries;
     final choice = await showModalBottomSheet<Chapter>(
       context: context,
       showDragHandle: true,
