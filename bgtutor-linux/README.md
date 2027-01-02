@@ -40,6 +40,8 @@ letters are ordinary input. Press Esc to return to shortcuts.
 | Lesson | `i` type, Enter send, hold Space to interrupt and stream, release to send, `m` toggle recording, `s` stop playback, `x` discard, `f` hands-free, `b` recognition language, `r` replay |
 | Lesson and help | `j` / `k` scroll, `gg` / `G` top or bottom |
 | Hands-free | `t` toggle automatic interruptions in setup, Space skip during playback |
-| Confirmation | `y` approve, `n` decline |
-| Library or lesson | `u` monthly API usage |
+| Confirmation | `y` allow once, `a` always approve this MCP action, `n` decline |
+| Library or lesson | `u` monthly API usage, `t` study time |
+| Library | `p` MCP permissions |
+| MCP permissions | `j` / `k` select, Enter revoke selected, `x` revoke all |
 | Usage | `i` amount, `d` day, `o` OpenAI billing, `s` save |

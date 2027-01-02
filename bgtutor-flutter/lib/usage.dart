@@ -51,6 +51,7 @@ class Usage extends ChangeNotifier {
   final _days = <String, dynamic>{};
   Json _others = {};
   String? _device;
+  String? get installation => _device;
   Tutor? _tutor;
   Timer? _timer;
   int _revision = 0;

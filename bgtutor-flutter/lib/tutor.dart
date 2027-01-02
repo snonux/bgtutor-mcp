@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 typedef Json = Map<String, dynamic>;
@@ -78,14 +79,31 @@ class Tutor {
   String instructions = '';
   String protocol = '';
   List<Json> tests = [];
-  Iterable<Json> get functions => tools.values.map(
-    (t) => <String, dynamic>{
-      'type': 'function',
-      'name': t['name'],
-      'description': t['description'],
-      'parameters': t['inputSchema'],
-    },
-  );
+  // Scope local state to this login without copying credentials into preferences.
+  late final String scope = sha256
+      .convert(utf8.encode('$endpoint\n${access.token}'))
+      .toString();
+  static const syncTool = 'sync_study_progress';
+  bool modelTool(String name) => name != syncTool && tools.containsKey(name);
+  Json? resume;
+  void acceptCheckpoint(Json? value) {
+    if (value != null && value['updated_ms'] > (resume?['updated_ms'] ?? 0)) {
+      resume = value;
+    }
+  }
+
+  bool matches(Chapter chapter) =>
+      resume?['material_id'] == chapter.id && resume?['index'] == chapter.index;
+  Iterable<Json> get functions => tools.values
+      .where((t) => modelTool(t['name']))
+      .map(
+        (t) => <String, dynamic>{
+          'type': 'function',
+          'name': t['name'],
+          'description': t['description'],
+          'parameters': t['inputSchema'],
+        },
+      );
   bool readOnly(String name) =>
       tools[name]?['annotations']?['readOnlyHint'] == true;
 
@@ -93,7 +111,7 @@ class Tutor {
   final http.Client client;
   // The standalone Dart checks also initialize MCP without a Flutter engine.
   // The handshake test compares this version with all three manifests.
-  static const clientVersion = '0.2.5';
+  static const clientVersion = '0.2.6';
   static const host = 'bgtutor-mcp.f3s.buetow.org';
   int _id = 0;
   String version = '';
@@ -212,6 +230,7 @@ class Tutor {
 
   Future<List<Chapter>> plan() async {
     final plan = await tool('get_citizenship_plan');
+    acceptCheckpoint(plan['resume']);
     final sections = (plan['sections'] as List)
         .cast<Json>()
         .map(Chapter.new)

@@ -13,6 +13,9 @@ import 'keys.dart';
 import 'conversation.dart';
 import 'usage.dart';
 import 'usage_view.dart';
+import 'study.dart';
+import 'study_view.dart';
+import 'permissions.dart';
 import 'voices_view.dart';
 
 const pine = Color(0xff075b50),
@@ -143,6 +146,8 @@ class _ConnectState extends State<Connect> {
         key.clear();
       }
       usage.connect(tutor);
+      await study.connect(tutor, usage.installation);
+      if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ProviderScope(
@@ -158,6 +163,7 @@ class _ConnectState extends State<Connect> {
     } catch (_) {
       error = 'Could not connect. Check f3s availability and your connection.';
     } finally {
+      study.disconnect();
       usage.disconnect();
       client.close();
       if (mounted) setState(() => busy = false);
@@ -229,7 +235,7 @@ class _ConnectState extends State<Connect> {
                     ),
                   const SizedBox(height: 18),
                   const Text(
-                    'AI voice uses OpenAI credits. Lessons, tool results and your turns go to OpenAI. You approve each change to your f3s data.',
+                    'AI voice uses OpenAI credits. Lessons, tool results and your turns go to OpenAI. Study time, the last tutor prompt and usage sync automatically to f3s. You control tutor write permissions.',
                     style: TextStyle(fontSize: 13, height: 1.5),
                   ),
                 ],
@@ -354,6 +360,17 @@ class Library extends ConsumerStatefulWidget {
 
 class _LibraryState extends ConsumerState<Library> {
   late List<Chapter> items = widget.items;
+  Json? lastSeen;
+  @override
+  void initState() {
+    super.initState();
+    study.addListener(_refreshCheckpoint);
+  }
+
+  void _refreshCheckpoint() {
+    if (lastSeen != study.resume) setState(() => lastSeen = study.resume);
+  }
+
   String search = '';
   final searchFocus = FocusNode();
   final filter = TextEditingController();
@@ -361,6 +378,7 @@ class _LibraryState extends ConsumerState<Library> {
 
   @override
   void dispose() {
+    study.removeListener(_refreshCheckpoint);
     searchFocus.dispose();
     filter.dispose();
     super.dispose();
@@ -399,6 +417,8 @@ class _LibraryState extends ConsumerState<Library> {
         open(Chapter.activity('Mistakes', 'Mistakes', mistakes)),
     Cmd.exams: exams,
     if (items.any((c) => c.id == 'study/interview')) Cmd.interview: interview,
+    Cmd.study: () => showStudy(context),
+    Cmd.permissions: () => showPermissions(context, tutor),
     Cmd.usage: () => showUsage(context),
     Cmd.voices: () => showVoices(context, tutor.access.key),
   };
@@ -410,7 +430,9 @@ class _LibraryState extends ConsumerState<Library> {
         builder: (_) => Conversation(tutor, c, speech: preferredSpeech.value),
       ),
     );
+    study.finish();
     if (!mounted) return;
+    setState(() {});
     try {
       final fresh = await tutor.plan();
       if (mounted) setState(() => items = fresh);
@@ -427,9 +449,17 @@ class _LibraryState extends ConsumerState<Library> {
 
   @override
   Widget build(BuildContext context) {
+    final saved = [
+      ...items,
+      Chapter.activity('Words', 'Words', words),
+      Chapter.activity('Mistakes', 'Mistakes', mistakes),
+      ...examEntries,
+    ].where(tutor.matches).firstOrNull;
     final review = items.where((c) => c.review).firstOrNull;
     final first =
-        review ?? items.firstWhere((c) => c.grammar, orElse: () => items.first);
+        saved ??
+        review ??
+        items.firstWhere((c) => c.grammar, orElse: () => items.first);
     final chapters = items
         .where(
           (c) => '${c.title} ${c.label} ${c.id}'.toLowerCase().contains(search),
@@ -454,7 +484,7 @@ class _LibraryState extends ConsumerState<Library> {
                   style: const TextStyle(fontSize: 13, color: pine),
                 ),
               ),
-            if (Platform.isLinux)
+            if (Platform.isLinux && MediaQuery.sizeOf(context).width >= 520)
               VoiceButton(() => showVoices(context, tutor.access.key)),
             const HelpButton(),
             const SizedBox(width: 8),
@@ -469,7 +499,11 @@ class _LibraryState extends ConsumerState<Library> {
               itemCount: chapters.length + 1,
               itemBuilder: (_, index) {
                 if (index > 0) return tile(chapters[index - 1], index - 1);
-                return overview(first, review != null, chapters.isEmpty);
+                return overview(
+                  first,
+                  saved != null || review != null,
+                  chapters.isEmpty,
+                );
               },
             ),
           ),
@@ -486,18 +520,37 @@ class _LibraryState extends ConsumerState<Library> {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 10,
         children: [
-          if (!Platform.isLinux)
+          if (!Platform.isLinux || MediaQuery.sizeOf(context).width < 520)
             VoiceButton(() => showVoices(context, tutor.access.key)),
           if (!Platform.isLinux)
             Text('f3s v${tutor.version} · ${tutor.tools.length} tools'),
           const UsageButton(),
+          const StudyButton(),
+          TextButton.icon(
+            onPressed: () => showPermissions(context, tutor),
+            icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+            label: const Text('MCP permissions'),
+          ),
         ],
       ),
       BannerArt(
         title: first.title,
-        subtitle: !resume ? 'FIRST LESSON' : 'SAVED REVIEW',
+        subtitle: tutor.matches(first)
+            ? 'SAVED PROGRESS'
+            : !resume
+            ? 'FIRST LESSON'
+            : 'SAVED REVIEW',
       ),
-      if (first.note.isNotEmpty)
+      if (tutor.matches(first))
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            tutor.resume!['prompt'] ?? '',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        )
+      else if (first.note.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Text(first.note, style: const TextStyle(height: 1.45)),
@@ -555,16 +608,18 @@ class _LibraryState extends ConsumerState<Library> {
     onPressed: () => open(Chapter.activity(name, name, prompt)),
   );
 
+  List<Chapter> get examEntries => [
+    for (final test in tutor.tests)
+      Chapter.activity(
+        test['title'],
+        test['test_id'],
+        'Use test_id ${test["test_id"]}. Ask whether to practise one question at a time with feedback or take a full timed mock. Use get_citizenship_question or get_citizenship_exam accordingly.',
+      ),
+  ];
+
   Future<void> exams() async {
     final cursor = Selection();
-    final entries = [
-      for (final test in tutor.tests)
-        Chapter.activity(
-          test['title'],
-          test['test_id'],
-          'Use test_id ${test["test_id"]}. Ask whether to practise one question at a time with feedback or take a full timed mock. Use get_citizenship_question or get_citizenship_exam accordingly.',
-        ),
-    ];
+    final entries = examEntries;
     final choice = await showModalBottomSheet<Chapter>(
       context: context,
       showDragHandle: true,

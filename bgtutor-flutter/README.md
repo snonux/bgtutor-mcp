@@ -32,9 +32,34 @@ switch back. The BG/EN control only sets speech recognition.
    influence on word timing. Stop shows the remaining
    text in manual mode. Back closes the session.
 6. Ask the tutor to save a word or bookmark the lesson for review. Review the
-   proposed change and choose **Allow once** or **Skip**. Only approved changes
-   reach the server. Leaving a lesson does not automatically save a transcript
-   or mark it mastered. For a full mock, use your own 60-minute timer.
+   proposed change and choose **Allow once**, **Always approve** or **Skip**.
+   Always approve applies to that exact MCP tool with any future arguments
+   for this f3s login on this device. Saving a word and deleting a word are
+   separate permissions. Select **MCP permissions** in the library to revoke
+   one action or all of them. A different bearer token starts with no grants.
+
+## Study time and automatic saves
+
+Tap **Study** in the library or lesson to see today, the week since Monday,
+the calendar month, active days and the last seven days. The timer counts
+playback, recording, detected hands-free speech and up to one minute to
+think between turns. Typing extends that minute. Browsing, sample chats
+and waiting for the model are excluded. Hands-free practice can still count
+with the phone locked.
+
+The apps automatically send cumulative study seconds per local date and
+installation to f3s through `sync_study_progress`. The server stores the
+history and sums both devices. Simultaneous practice on two devices counts
+twice. The app syncs every minute, after turns, on backgrounding and when
+leaving. Local preferences hold counters and an unsent checkpoint for retry.
+Open **Study** to check sync status or refresh totals.
+
+**Resume voice lesson** opens the latest saved activity. The checkpoint
+contains the section, status, reply count and up to 360 characters of visible
+tutor text. A tutor can quote your words. The app does not upload learner
+answer rows or audio as checkpoints. Resuming can repeat a question.
+Autosave never grades a test or marks a section mastered. It cannot restore
+an answer sheet. For a full mock, use your own 60-minute timer.
 
 ## Voices and models
 
@@ -130,9 +155,10 @@ for the account balance and actual grant expiration.
 
 This prototype targets the stateless Streamable HTTP endpoint
 `https://bgtutor-mcp.f3s.buetow.org/mcp` in citizenship mode. It initializes,
-discovers paginated tools and forwards their JSON schemas to the voice model.
+discovers paginated tools and reserves the study sync tool for the app.
+The other 18 tool schemas go to the voice model.
 The app executes calls locally against f3s. Read-only calls run automatically.
-All others, including grading a full exam, prompt before execution.
+Tutor writes, including grading a full exam, prompt unless already approved.
 The model sees tool results, including selected study and learner data.
 The model may make mistakes. Check any proposed save carefully.
 
@@ -171,5 +197,5 @@ dart tool/check.dart /path/to/short-sample.pcm
 ```
 
 The disposable test uses a new data directory and symlinks only the prepared
-citizenship-test folder. The live check exercises the ten read-only tools.
+citizenship-test folder. The live check exercises the ten read-only tools and reads the study summary.
 The voice check refuses write calls.

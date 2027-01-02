@@ -1,1 +1,1 @@
-Captions follow speech pauses more closely, including when several words arrive together. Monthly API estimates now combine usage across Android and Linux clients connected to the same f3s server. Open Monthly API to refresh and see the last sync time.
+Study time now syncs across Android and Linux. See daily, weekly and monthly totals and resume from a checkpoint saved every minute and after turns. Choose Always approve for an individual tutor action and revoke it under MCP permissions.

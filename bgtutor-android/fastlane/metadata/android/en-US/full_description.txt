@@ -2,6 +2,6 @@ Learn Bulgarian through spoken lessons, conversation and mock citizenship exams.
 
 Compare ten voices using short offline samples in Bulgarian and English. Choose a Realtime model and try a live chat without connecting your learning record.
 
-Browse grammar exercises, practise interviews and review vocabulary. You decide whether to save changes to your study record.
+Browse grammar exercises, practise interviews and review vocabulary. See daily, weekly and monthly study time. Resume from your last lesson prompt. Approve tutor actions once or always, and revoke them in the library.
 
-This personal client requires access to the private f3s BG Tutor MCP server and a separate OpenAI API key with paid usage or credits. Audio, typed input and lesson context go to OpenAI. Hands-free mode also listens during playback and with the screen locked. Connected clients share daily spending estimates and token totals with the private f3s server using a random installation ID.
+This personal client requires access to the private f3s BG Tutor MCP server and a separate OpenAI API key with paid usage or credits. Audio, typed input and lesson context go to OpenAI. Hands-free mode also listens during playback and with the screen locked. Connected clients automatically share study time, a short tutor excerpt, lesson status, daily spending estimates and token totals with the private f3s server using a random installation ID.

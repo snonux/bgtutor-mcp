@@ -75,7 +75,12 @@ Future<void> local(String bin, String root) async {
 
 Future<void> verify(Tutor t) async {
   final sections = await t.chapters();
-  check(t.tools.length == 18 && t.functions.length == 18, 'Tool discovery');
+  check(t.tools.length == 19 && t.functions.length == 18, 'Tool discovery');
+  check(
+    (await t.tool(Tutor.syncTool))['seconds'] is Json &&
+        !t.modelTool(Tutor.syncTool),
+    'Read study history',
+  );
   final first = sections.firstWhere((c) => c.grammar);
   check((await t.lesson(first)).contains('Gender of nouns'), 'Grammar');
   final exam = {'test_id': t.tests.first['test_id']};
@@ -98,7 +103,7 @@ Future<void> verify(Tutor t) async {
     check((await t.tool(name)).isNotEmpty, name);
   }
   stdout.writeln(
-    'PASS ${t.endpoint.host}: 18 tools discovered, all 10 reads OK',
+    'PASS ${t.endpoint.host}: 19 tools discovered, 10 reads and study summary OK',
   );
   if (t.endpoint.host != '127.0.0.1') return;
   await writes(t, exam, first);
@@ -149,5 +154,32 @@ Future<void> writes(Tutor t, Json exam, Chapter c) async {
     (await t.tool('get_mistake_quiz'))['total_logged'] == 0,
     'Delete mistake',
   );
-  stdout.writeln('PASS all 8 writes in disposable library');
+  final day = DateTime.now().toIso8601String().substring(0, 10);
+  final payload = {
+    'device': 'a' * 32,
+    'seconds': {day: 75},
+    'resume': {
+      'material_id': c.id,
+      'index': c.index,
+      'prompt': 'Как се казвате?',
+      'turns': 2,
+      'status': 'awaiting_answer',
+      'updated_ms': DateTime.now().millisecondsSinceEpoch,
+    },
+  };
+  await t.tool(Tutor.syncTool, payload);
+  await t.tool(Tutor.syncTool, {
+    'device': 'b' * 32,
+    'seconds': {day: 100},
+  });
+  check(
+    (await t.tool(Tutor.syncTool, payload))['seconds'][day] == 175,
+    'Two devices and retry',
+  );
+  await t.plan();
+  check(
+    t.matches(c) && t.resume?['prompt'] == 'Как се казвате?',
+    'Resume lesson from plan',
+  );
+  stdout.writeln('PASS all 9 writes in disposable library');
 }

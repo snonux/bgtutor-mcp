@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -7,6 +6,9 @@ import 'main.dart' show pine, ink, eyebrow;
 import 'session.dart';
 import 'speech.dart';
 import 'usage_view.dart';
+import 'study.dart';
+import 'study_view.dart';
+import 'permissions.dart';
 import 'voices_view.dart';
 import 'keys.dart';
 import 'tutor.dart';
@@ -38,6 +40,7 @@ class _ConversationState extends State<Conversation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!widget.practice) study.begin(widget.chapter, session.transcript);
     session.addListener(_changed);
     session.start(
       widget.tutor,
@@ -52,8 +55,10 @@ class _ConversationState extends State<Conversation>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      if (!widget.practice) study.background(true);
       session.background(true);
     } else if (state == AppLifecycleState.resumed) {
+      if (!widget.practice) study.background(false);
       session.background(false);
     }
   }
@@ -61,6 +66,7 @@ class _ConversationState extends State<Conversation>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (!widget.practice) study.finish();
     session.dispose();
     scroll.dispose();
     input.dispose();
@@ -69,6 +75,13 @@ class _ConversationState extends State<Conversation>
   }
 
   void _changed() {
+    if (!widget.practice) {
+      study.observe(
+        session.phase,
+        handsFree: session.handsFree,
+        detected: session.speechDetected,
+      );
+    }
     final follow = !scroll.hasClients || scroll.position.extentAfter < 90;
     setState(() {});
     if (follow) {
@@ -78,37 +91,10 @@ class _ConversationState extends State<Conversation>
     }
   }
 
-  Future<bool> _approve(String name, Json arguments) async {
-    if (!mounted) return false;
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => ViKeys(
-            {
-              Cmd.allow: () => Navigator.pop(ctx, true),
-              Cmd.decline: () => Navigator.pop(ctx, false),
-              Cmd.back: () => Navigator.pop(ctx, false),
-            },
-            child: AlertDialog(
-              title: const Text('Update your f3s data?'),
-              scrollable: true,
-              content: SelectableText(
-                '$name\n\n${const JsonEncoder.withIndent("  ").convert(arguments)}',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Skip'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Allow once'),
-                ),
-              ],
-            ),
-          ),
-        ) ??
-        false;
-  }
+  Future<bool> _approve(String name, Json args) async =>
+      mounted &&
+      !widget.practice &&
+      await approveChange(context, widget.tutor, name, args);
 
   bool get canChange =>
       session.phase == Phase.ready ||
@@ -142,6 +128,7 @@ class _ConversationState extends State<Conversation>
     {
       ...scrollKeys(scroll),
       Cmd.back: () => Navigator.pop(context),
+      if (!widget.practice) Cmd.study: () => showStudy(context),
       Cmd.usage: () => showUsage(context),
       if (canChange) Cmd.voices: chooseVoice,
       if (session.phase == Phase.ready) ...{
@@ -225,6 +212,7 @@ class _ConversationState extends State<Conversation>
                 if (!Platform.isLinux || MediaQuery.sizeOf(context).width < 630)
                   voiceButton(),
                 const UsageButton(),
+                if (!widget.practice) const StudyButton(),
               ],
             ),
             Expanded(
@@ -431,6 +419,7 @@ class _ConversationState extends State<Conversation>
       Expanded(
         child: TextField(
           controller: input,
+          onChanged: widget.practice ? null : (_) => study.typing(),
           focusNode: editor,
           onSubmitted: (_) => _send(),
           enabled: ready,
